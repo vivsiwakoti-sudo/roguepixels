@@ -1,0 +1,53 @@
+import { CONFIG } from './config.js';
+import { Display } from './engine/display.js';
+import { GameLoop } from './engine/gameLoop.js';
+import { Input } from './engine/input.js';
+import { Game } from './game/game.js';
+import { resolveLoadout } from './game/loadout.js';
+import { Hud } from './ui/hud.js';
+import { Menu } from './ui/menu.js';
+
+const display = new Display(document.getElementById('game-canvas'), CONFIG.pixelScale);
+const input = new Input();
+const hud = new Hud(document.getElementById('hud'), document.getElementById('abilities'));
+let game = null; // one Game per run; null while the menu is open
+
+function startRun({ weapon, playstyle }) {
+    game = new Game({
+        config: CONFIG,
+        loadout: resolveLoadout(CONFIG, weapon, playstyle),
+        display,
+        input,
+        hud,
+    });
+    menu.hide();
+    hud.show();
+    // The click that started the run shouldn't also count as an in-game press.
+    input.flush();
+}
+
+function returnToMenu() {
+    game = null;
+    hud.hide();
+    menu.show();
+}
+
+const menu = new Menu(document.getElementById('menu'), CONFIG, startRun);
+
+const loop = new GameLoop({
+    update: (dt) => {
+        if (game && input.wasPressed(CONFIG.controls.openMenu)) returnToMenu();
+
+        if (game) {
+            game.update(dt);
+        } else {
+            // With no run active nothing consumes input, so clear it to keep stale presses out of the next run.
+            input.flush();
+        }
+    },
+    render: () => {
+        if (game) game.render();
+    },
+});
+
+loop.start();

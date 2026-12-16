@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rogue Pixels</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+
+    <div id="menu">
+        <h1 class="menu-title">Rogue Pixels</h1>
+        <div class="menu-section">
+            <h2 class="menu-heading">Weapon</h2>
+            <div class="menu-options" data-group="weapon"></div>
+        </div>
+        <div class="menu-section">
+            <h2 class="menu-heading">Playstyle</h2>
+            <div class="menu-options" data-group="playstyle"></div>
+        </div>
+        <button type="button" id="start-run" class="menu-start">Start run</button>
+    </div>
+
+    <div id="hud" hidden>
+        <div class="hud-label">HP</div>
+        <div class="hud-bar">
+            <div class="hud-bar-fill"></div>
+        </div>
+        <div class="hud-text"></div>
+    </div>
+
+    <div id="abilities" hidden>
+        <div class="weapon-name"></div>
+        <div class="ability-bar"></div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

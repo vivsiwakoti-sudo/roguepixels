@@ -1,0 +1,116 @@
+export const CONFIG = {
+    // Each logical (art) pixel is drawn as a pixelScale x pixelScale block on screen.
+    pixelScale: 3,
+    backgroundColor: '#000000',
+
+    arena: {
+        width: 960,
+        height: 720,
+        wallThickness: 32,
+        tileSize: 16,
+        wallColor: '#14141e',
+        floorColors: ['#3a3d4f', '#343747'],
+    },
+
+    player: {
+        width: 12,
+        height: 12,
+        speed: 90,
+        maxHealth: 100,
+        color: '#4fc3f7',
+        attackDamage: 25,             // base damage stat; enemy damage multipliers are derived from it
+        attackSpeed: 1,               // multiplier on basic (M1) attack speed; 1 = 100%
+        resistance: 1,                // toughness multiplier; damage taken is divided by it, 1 = no change
+        invulnerabilityDuration: 1,   // seconds of immunity after taking damage
+    },
+
+    // Input codes are KeyboardEvent.code values, or 'Mouse0' (left) / 'Mouse2' (right) for mouse buttons.
+    controls: {
+        weaponSlots: {
+            m1: { code: 'Mouse0', label: 'LMB' },
+            m2: { code: 'Mouse2', label: 'RMB' },
+            q: { code: 'KeyQ', label: 'Q' },
+            e: { code: 'KeyE', label: 'E' },
+            r: { code: 'KeyR', label: 'R' },
+            f: { code: 'KeyF', label: 'F' },
+        },
+        openMenu: 'Escape',
+    },
+
+    // Each moveset slot has a behavior (see js/game/weapons/behaviors.js) and its own numbers.
+    // trigger: 'hold' = auto-fires while held, 'press' = fires once per press,
+    //          'charge' = hold to charge, fires on release.
+    // All distances are in logical pixels; cooldown and durations are in seconds.
+    weapons: {
+        sword: {
+            name: 'Sword',
+            moveset: {
+                m1: { name: 'Slash', behavior: 'slash', trigger: 'hold', damage: 25, cooldown: 0.4, range: 18, arc: 90, duration: 0.15, color: 'rgba(255, 255, 255, 0.6)' },
+                m2: { name: 'Heavy', behavior: 'slash', trigger: 'press', damage: 50, cooldown: 1.2, range: 22, arc: 120, delay: 0.25, duration: 0.2, color: 'rgba(255, 213, 79, 0.7)' },
+                q: { name: 'Dash', behavior: 'dashSlash', trigger: 'press', damage: 30, cooldown: 3, range: 16, arc: 120, distance: 56, duration: 0.15, color: 'rgba(129, 212, 250, 0.7)' },
+                e: { name: 'Spin', behavior: 'spin', trigger: 'press', damage: 15, cooldown: 5, radius: 26, hits: 3, interval: 0.2, color: 'rgba(255, 255, 255, 0.4)' },
+                r: { name: 'Slam', behavior: 'slam', trigger: 'press', damage: 60, cooldown: 6, radius: 48, delay: 0.35, duration: 0.2, color: 'rgba(255, 138, 101, 0.7)' },
+                f: { name: 'Shockwave', behavior: 'shockwave', trigger: 'press', damage: 90, cooldown: 15, range: 96, arc: 150, duration: 0.5, color: 'rgba(255, 255, 255, 0.8)' },
+            },
+        },
+        bow: {
+            name: 'Bow',
+            moveset: {
+                m1: { name: 'Arrow', behavior: 'arrow', trigger: 'hold', damage: 20, cooldown: 0.35, speed: 320, maxDistance: 260, color: '#d7ccc8' },
+                m2: { name: 'Charged', behavior: 'chargedArrow', trigger: 'charge', minDamage: 20, maxDamage: 80, minSpeed: 240, maxSpeed: 480, maxCharge: 1, maxDistance: 340, cooldown: 0.6, color: '#ffe082' },
+                q: { name: 'Triple', behavior: 'volley', trigger: 'press', damage: 15, cooldown: 4, count: 3, spread: 12, speed: 300, maxDistance: 260, color: '#d7ccc8' },
+                e: { name: 'Explosive', behavior: 'explosiveArrow', trigger: 'press', damage: 20, cooldown: 5, speed: 280, maxDistance: 280, explosionRadius: 40, explosionDamage: 45, color: '#ff8a65' },
+                r: { name: 'Piercing', behavior: 'piercingArrow', trigger: 'press', damage: 35, cooldown: 6, speed: 420, maxDistance: 340, pierce: 2, color: '#b39ddb' },
+                f: { name: 'Rain', behavior: 'rain', trigger: 'press', damage: 15, cooldown: 20, range: 220, radius: 56, duration: 2.5, interval: 0.1, strikeRadius: 6, color: 'rgba(215, 204, 200, 0.8)' },
+            },
+        },
+    },
+
+    // Playstyles change the player's base stats through multipliers (1 = unchanged), and can replace
+    // individual weapon attacks. Any weapon/playstyle pair can be combined (see js/game/loadout.js).
+    //   stats: maxHealth, speed, attackDamage, attackSpeed, resistance.
+    //   cooldownMultiplier: scales ability cooldowns (M2, Q, E, R, F). Basic attacks use attackSpeed instead.
+    //   abilities: weaponId -> slot -> partial attack, merged over that weapon's attack in that slot.
+    playstyles: {
+        balanced: {
+            name: 'Balanced',
+            stats: { maxHealth: 1.1, speed: 1.1, attackDamage: 1.1, attackSpeed: 1.1, resistance: 1.1 },
+            cooldownMultiplier: 1,
+            abilities: {},
+        },
+        berserker: {
+            name: 'Berserker',
+            stats: { maxHealth: 0.9, resistance: 0.75, attackSpeed: 1.5 },
+            cooldownMultiplier: 0.65,
+            abilities: {
+                sword: {
+                    m2: { name: 'Cleave', behavior: 'slam', trigger: 'press', damage: 40, cooldown: 2, radius: 36, delay: 0.1, duration: 0.2, color: 'rgba(239, 83, 80, 0.7)' },
+                },
+                bow: {
+                    m2: { name: 'Barrage', behavior: 'volley', trigger: 'press', damage: 12, cooldown: 3, count: 5, spread: 8, speed: 300, maxDistance: 260, color: '#ffe082' },
+                },
+            },
+        },
+    },
+
+    // Enemy stats are multiplied from the player's base stats (see deriveEnemyStats in enemy.js).
+    enemyTypes: {
+        basic: {
+            width: 12,
+            height: 12,
+            color: '#e53935',
+            healthMultiplier: 1.75,
+            speedMultiplier: 0.5,
+            damageMultiplier: 0.75,
+            attackRange: 4,           // px outside the enemy's body where it can still hit the player
+            attackCooldown: 1,        // seconds between enemy attacks
+        },
+    },
+
+    enemySpawns: [
+        { type: 'basic', x: 120, y: 120 },
+        { type: 'basic', x: 800, y: 120 },
+        { type: 'basic', x: 120, y: 560 },
+        { type: 'basic', x: 800, y: 560 },
+    ],
+};
