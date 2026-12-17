@@ -189,3 +189,83 @@ body {
 .ability-timer {
     min-height: 1em;
 }
+
+.hud-stage {
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+#upgrade-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.8);
+    font-family: monospace;
+    color: #fff;
+}
+
+.upgrade-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+}
+
+.upgrade-title {
+    font-size: 24px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+.upgrade-cards {
+    display: flex;
+    gap: 14px;
+}
+
+.upgrade-card {
+    width: 200px;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 2px solid #fff;
+    background: #1b1b1b;
+    color: #fff;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.upgrade-card:hover {
+    background: #2b2b2b;
+    border-color: #4fc3f7;
+}
+
+.upgrade-key {
+    align-self: flex-end;
+    padding: 0 6px;
+    border: 2px solid #fff;
+    font-weight: bold;
+}
+
+.upgrade-category {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #4fc3f7;
+}
+
+.upgrade-name {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.upgrade-description {
+    font-size: 13px;
+    line-height: 1.4;
+}
