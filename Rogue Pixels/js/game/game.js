@@ -1,33 +1,91 @@
 import { Camera } from '../engine/camera.js';
-import { Arena } from './arena.js';
-import { createEnemy } from './enemy.js';
+import { createStage } from './stage.js';
 import { Player } from './player.js';
 import { normalize } from './weapons/geometry.js';
 import { Weapon } from './weapons/weapon.js';
+import { computeModifiers, pickUpgradeChoices } from './upgrades/upgrades.js';
 
 export class Game {
-    constructor({ config, loadout, display, input, hud }) {
+    constructor({ config, loadout, display, input, hud, upgradeScreen }) {
         this.config = config;
+        this.loadout = loadout;
         this.display = display;
         this.input = input;
         this.hud = hud;
+        this.upgradeScreen = upgradeScreen;
 
-        this.arena = new Arena(config.arena);
         this.camera = new Camera();
-        this.player = new Player({
-            ...loadout.player,
-            x: (this.arena.width - loadout.player.width) / 2,
-            y: (this.arena.height - loadout.player.height) / 2,
-        });
-        // Enemies use the base player stats, so playstyles change the player without changing enemy strength.
-        this.enemies = config.enemySpawns.map(({ type, x, y }) =>
-            createEnemy(config.enemyTypes[type], config.player, x, y));
-
+        // Position is set by loadStage. Upgrades are applied from loadout values, so they never compound.
+        this.player = new Player({ ...loadout.player, x: 0, y: 0 });
         this.weapon = new Weapon(loadout.weapon, config.controls.weaponSlots);
+
+        this.ownedUpgrades = []; // ids, in pick order. Lives as long as this Game, so it resets on death and new runs.
+        this.isChoosingUpgrade = false;
+
+        this.loadStage(0);
+        this.openUpgradeOffers(config.upgradeSchedule.startingUpgrades, () => {});
+    }
+
+    loadStage(stage) {
+        const { arena, enemies } = createStage(this.config, stage);
+        this.stage = stage;
+        this.arena = arena;
+        this.enemies = enemies;
         this.effects = []; // live attacks: slashes, projectiles, explosions, etc.
+
+        this.player.x = (arena.width - this.player.width) / 2;
+        this.player.y = (arena.height - this.player.height) / 2;
+        this.camera.follow(this.player, this.display.width, this.display.height, this.arena);
+        this.hud.setStage(stage);
+    }
+
+    completeStage() {
+        const next = this.stage + 1;
+        if (!this.config.upgradeSchedule.afterStages.includes(this.stage)) {
+            this.loadStage(next);
+            return;
+        }
+        this.openUpgradeOffers(1, () => this.loadStage(next));
+    }
+
+    // Shows one upgrade card set per offer, one after another. onDone runs once every offer is resolved or skipped.
+    openUpgradeOffers(count, onDone) {
+        const choices = count > 0 ? pickUpgradeChoices(this.ownedUpgrades, this.config.upgradeChoices) : [];
+        if (choices.length === 0) {
+            this.isChoosingUpgrade = false;
+            onDone();
+            return;
+        }
+
+        this.weapon.cancelCharge(); // the overlay swallows the release event, so a charge would never finish
+        this.isChoosingUpgrade = true;
+        this.upgradeScreen.show(choices, (id) => {
+            this.applyUpgrade(id);
+            this.openUpgradeOffers(count - 1, onDone);
+        });
+    }
+
+    applyUpgrade(id) {
+        this.ownedUpgrades.push(id);
+        const modifiers = computeModifiers(this.ownedUpgrades);
+        const base = this.loadout.player;
+
+        this.weapon.applyModifiers(modifiers);
+        this.player.setStats({
+            maxHealth: base.maxHealth * modifiers.maxHealth,
+            speed: base.speed * modifiers.speed,
+            resistance: base.resistance * modifiers.resistance,
+            invulnerabilityDuration: base.invulnerabilityDuration * modifiers.invulnerability,
+        });
     }
 
     update(dt) {
+        if (this.isChoosingUpgrade) {
+            this.upgradeScreen.update(this.input);
+            this.input.flush();
+            return;
+        }
+
         this.player.update(dt, this.input, this.arena, this.enemies);
 
         this.weapon.update(dt);
@@ -47,6 +105,8 @@ export class Game {
         this.camera.follow(this.player, this.display.width, this.display.height, this.arena);
         this.hud.update(this.player, this.weapon);
         this.input.flush();
+
+        if (this.player.isAlive && this.enemies.length === 0) this.completeStage();
     }
 
     // Aim comes from the mouse in world space. Without a mouse yet, attacks use the facing direction.

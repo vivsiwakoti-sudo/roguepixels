@@ -4,6 +4,7 @@ export class Hud {
         this.abilitiesRoot = abilitiesRoot;
         this.fill = root.querySelector('.hud-bar-fill');
         this.text = root.querySelector('.hud-text');
+        this.stageText = root.querySelector('.hud-stage');
 
         this.weaponName = abilitiesRoot.querySelector('.weapon-name');
         this.abilityBar = abilitiesRoot.querySelector('.ability-bar');
@@ -19,6 +20,10 @@ export class Hud {
     hide() {
         this.root.hidden = true;
         this.abilitiesRoot.hidden = true;
+    }
+
+    setStage(stage) {
+        this.stageText.textContent = `Stage ${stage}`;
     }
 
     update(player, weapon) {

@@ -14,7 +14,9 @@ export function deriveEnemyStats(definition, playerBase) {
     };
 }
 
-export function createEnemy(definition, playerBase, x, y) {
+// scaling multiplies the derived health and damage, so stages can make enemies tougher without changing their base stats.
+export function createEnemy(definition, playerBase, x, y, scaling = { health: 1, damage: 1 }) {
+    const stats = deriveEnemyStats(definition, playerBase);
     return new Enemy({
         x,
         y,
@@ -23,7 +25,9 @@ export function createEnemy(definition, playerBase, x, y) {
         color: definition.color,
         attackRange: definition.attackRange,
         attackCooldown: definition.attackCooldown,
-        ...deriveEnemyStats(definition, playerBase),
+        speed: stats.speed,
+        maxHealth: stats.maxHealth * scaling.health,
+        damage: stats.damage * scaling.damage,
     });
 }
 

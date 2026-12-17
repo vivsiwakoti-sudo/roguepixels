@@ -1,4 +1,5 @@
 import { BEHAVIORS } from './behaviors.js';
+import { scaleAttack } from './scaling.js';
 
 // Moveset slot keys. Each weapon must define all six in config.js.
 export const SLOTS = ['m1', 'm2', 'q', 'e', 'r', 'f'];
@@ -23,11 +24,28 @@ export class Weapon {
                 key,
                 label: weaponSlots[key].label,
                 code: weaponSlots[key].code,
+                baseAttack: attack, // unmodified; upgrades always scale from this, never from the live attack
                 attack,
                 cooldownRemaining: 0,
             };
         });
         this.charging = null; // { slot, time } while a charge attack is held
+    }
+
+    // modifiers: stat -> multiplier from upgrades (see js/game/upgrades/upgrades.js).
+    applyModifiers(modifiers) {
+        for (const slot of this.slots) {
+            slot.attack = scaleAttack(slot.baseAttack, slot.key, {
+                damage: modifiers.damage,
+                attackSpeed: modifiers.attackSpeed,
+                cooldown: modifiers.abilityCooldown,
+            });
+        }
+    }
+
+    // Drops a charge in progress. Used when the upgrade screen opens, since it swallows the release event.
+    cancelCharge() {
+        this.charging = null;
     }
 
     update(dt) {

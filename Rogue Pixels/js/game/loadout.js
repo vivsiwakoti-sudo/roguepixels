@@ -1,13 +1,11 @@
 import { SLOTS } from './weapons/weapon.js';
+import { scaleAttack } from './weapons/scaling.js';
 
 // Builds one run's player stats and moveset from the base config plus a weapon and a playstyle.
 // Everything is computed into fresh objects, so config is never mutated and modifiers can't stack
 // across runs or when switching playstyles.
 
 const PLAYER_STATS = ['maxHealth', 'speed', 'attackDamage', 'attackSpeed', 'resistance'];
-const DAMAGE_KEYS = ['damage', 'minDamage', 'maxDamage', 'explosionDamage'];
-// Shorter timings mean faster attacks, so attack speed divides them.
-const TIMING_KEYS = ['delay', 'duration', 'interval', 'maxCharge'];
 
 export function resolveLoadout(config, weaponId, playstyleId) {
     const weapon = config.weapons[weaponId];
@@ -34,24 +32,11 @@ export function resolveLoadout(config, weaponId, playstyleId) {
 }
 
 function resolveAttack(baseAttack, override, slot, multiplier, cooldownMultiplier) {
-    const attack = { ...baseAttack, ...override };
-
-    for (const key of DAMAGE_KEYS) {
-        if (typeof attack[key] === 'number') attack[key] *= multiplier('attackDamage');
-    }
-
-    // Attack speed only affects the basic attack (M1). Ability cooldowns are scaled by cooldownMultiplier instead.
-    if (slot === 'm1') {
-        const speed = multiplier('attackSpeed');
-        for (const key of TIMING_KEYS) {
-            if (typeof attack[key] === 'number') attack[key] /= speed;
-        }
-        attack.cooldown /= speed;
-    } else {
-        attack.cooldown *= cooldownMultiplier;
-    }
-
-    return attack;
+    return scaleAttack({ ...baseAttack, ...override }, slot, {
+        damage: multiplier('attackDamage'),
+        attackSpeed: multiplier('attackSpeed'),
+        cooldown: cooldownMultiplier,
+    });
 }
 
 function validatePlaystyle(config, playstyleId, playstyle) {

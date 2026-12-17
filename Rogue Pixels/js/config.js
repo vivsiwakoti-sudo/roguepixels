@@ -107,10 +107,18 @@ export const CONFIG = {
         },
     },
 
-    enemySpawns: [
-        { type: 'basic', x: 120, y: 120 },
-        { type: 'basic', x: 800, y: 120 },
-        { type: 'basic', x: 120, y: 560 },
-        { type: 'basic', x: 800, y: 560 },
-    ],
+    // Each stage is a new world with random enemy placement. Clearing every enemy completes the stage.
+    stages: {
+        enemyHealthPerStage: 0.15,   // enemy health grows linearly: stage N uses 1 + N * this
+        enemyDamagePerStage: 0.1,    // enemy damage grows linearly: stage N uses 1 + N * this
+        minSpawnDistance: 160,       // px between enemy centers, and between an enemy and the player's start
+    },
+    stageEnemies: ['basic', 'basic', 'basic', 'basic'], // enemy types spawned in every stage
+
+    // Upgrade offers. The player picks one card from upgradeChoices random eligible upgrades (see js/game/upgrades).
+    upgradeSchedule: {
+        startingUpgrades: 1,          // offers before stage 0
+        afterStages: [4, 8, 12, 16],  // one offer after clearing each of these stages
+    },
+    upgradeChoices: 4,                // cards shown per offer
 };

@@ -38,6 +38,16 @@ export class Player {
         this.invulnerabilityTimer = this.invulnerabilityDuration;
     }
 
+    // Used by upgrades. Raising max health also heals by the same amount; lowering it clamps current health.
+    setStats({ maxHealth, speed, resistance, invulnerabilityDuration }) {
+        const gained = Math.max(0, maxHealth - this.maxHealth);
+        this.maxHealth = maxHealth;
+        this.health = Math.min(maxHealth, this.health + gained);
+        this.speed = speed;
+        this.resistance = resistance;
+        this.invulnerabilityDuration = invulnerabilityDuration;
+    }
+
     lockMovement(duration) {
         this.movementLockTimer = Math.max(this.movementLockTimer, duration);
     }

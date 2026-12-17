@@ -6,10 +6,12 @@ import { Game } from './game/game.js';
 import { resolveLoadout } from './game/loadout.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
+import { UpgradeScreen } from './ui/upgradeScreen.js';
 
 const display = new Display(document.getElementById('game-canvas'), CONFIG.pixelScale);
 const input = new Input();
 const hud = new Hud(document.getElementById('hud'), document.getElementById('abilities'));
+const upgradeScreen = new UpgradeScreen(document.getElementById('upgrade-overlay'));
 let game = null; // one Game per run; null while the menu is open
 
 function startRun({ weapon, playstyle }) {
@@ -19,6 +21,7 @@ function startRun({ weapon, playstyle }) {
         display,
         input,
         hud,
+        upgradeScreen,
     });
     menu.hide();
     hud.show();
@@ -28,6 +31,7 @@ function startRun({ weapon, playstyle }) {
 
 function returnToMenu() {
     game = null;
+    upgradeScreen.hide();
     hud.hide();
     menu.show();
 }
@@ -36,7 +40,8 @@ const menu = new Menu(document.getElementById('menu'), CONFIG, startRun);
 
 const loop = new GameLoop({
     update: (dt) => {
-        if (game && input.wasPressed(CONFIG.controls.openMenu)) returnToMenu();
+        // Escape doesn't leave mid-pick, so a run can't be abandoned while its upgrade offer is open.
+        if (game && !game.isChoosingUpgrade && input.wasPressed(CONFIG.controls.openMenu)) returnToMenu();
 
         if (game) {
             game.update(dt);
