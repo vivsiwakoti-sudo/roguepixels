@@ -42,11 +42,18 @@ export function sectorHitsRect(origin, dir, range, arc, rect) {
     return (dx * dir.x + dy * dir.y) / distance >= cosHalfArc;
 }
 
+// onHit(enemy, damageDealt) applies an attack's extra effects, such as burn or lifesteal.
+export function hitEnemy(enemy, damage, onHit) {
+    const before = enemy.health;
+    enemy.takeDamage(damage);
+    onHit?.(enemy, before - enemy.health);
+}
+
 // Damages each living enemy that passes `test` at most once per attack, tracked in `alreadyHit`.
-export function damageEnemies(enemies, alreadyHit, damage, test) {
+export function damageEnemies(enemies, alreadyHit, damage, test, onHit) {
     for (const enemy of enemies) {
         if (!enemy.isAlive || alreadyHit.has(enemy) || !test(enemy)) continue;
-        enemy.takeDamage(damage);
+        hitEnemy(enemy, damage, onHit);
         alreadyHit.add(enemy);
     }
 }

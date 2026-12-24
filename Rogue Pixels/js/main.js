@@ -10,7 +10,11 @@ import { UpgradeScreen } from './ui/upgradeScreen.js';
 
 const display = new Display(document.getElementById('game-canvas'), CONFIG.pixelScale);
 const input = new Input();
-const hud = new Hud(document.getElementById('hud'), document.getElementById('abilities'));
+const hud = new Hud(
+    document.getElementById('hud'),
+    document.getElementById('abilities'),
+    CONFIG.controls.switchElement.label,
+);
 const upgradeScreen = new UpgradeScreen(document.getElementById('upgrade-overlay'));
 let game = null; // one Game per run; null while the menu is open
 let lastRun = null;

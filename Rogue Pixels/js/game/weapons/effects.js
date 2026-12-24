@@ -25,9 +25,70 @@ function fillDisc(ctx, center, radius) {
     ctx.fill();
 }
 
+function strokeSector(ctx, origin, dir, radius, arc) {
+    const base = Math.atan2(dir.y, dir.x);
+    const half = degToRad(arc / 2);
+    const start = base - half;
+    const end = base + half;
+    ctx.beginPath();
+    ctx.arc(origin.x, origin.y, radius, start, end);
+    if (arc < 360) {
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(origin.x + Math.cos(start) * radius, origin.y + Math.sin(start) * radius);
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(origin.x + Math.cos(end) * radius, origin.y + Math.sin(end) * radius);
+    }
+    ctx.stroke();
+}
+
+function strokeRing(ctx, center, radius) {
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, Math.max(0, radius), 0, Math.PI * 2);
+    ctx.stroke();
+}
+
+export class Aegis {
+    constructor({ player, duration, color }) {
+        this.player = player;
+        this.duration = duration;
+        this.color = color;
+        this.age = 0;
+        this.done = false;
+    }
+
+    update(dt) {
+        this.age += dt;
+        if (this.age >= this.duration) this.done = true;
+    }
+
+    render(ctx) {
+        const center = this.player.center;
+        const pulse = 0.5 + Math.sin(this.age * Math.PI * 8) * 0.15;
+        ctx.save();
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.8;
+        strokeRing(ctx, center, 9 + pulse);
+        ctx.strokeStyle = '#fff8e1';
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.9;
+        strokeRing(ctx, center, 13 + pulse);
+
+        ctx.fillStyle = this.color;
+        for (let i = 0; i < 4; i++) {
+            const angle = this.age * 2 + i * Math.PI / 2;
+            const x = Math.round(center.x + Math.cos(angle) * 14);
+            const y = Math.round(center.y + Math.sin(angle) * 14);
+            ctx.fillRect(x - 1, y - 1, 3, 3);
+        }
+        ctx.restore();
+    }
+}
+
 // One-time sector hit (sword slashes). After `delay` it lands, then fades out over `duration`.
 export class ArcSlash {
-    constructor({ origin, dir, range, arc, damage, delay = 0, duration, color }) {
+    constructor({ origin, dir, range, arc, damage, delay = 0, duration, color, onHit }) {
+        this.onHit = onHit;
         this.origin = origin;
         this.dir = dir;
         this.range = range;
@@ -48,7 +109,7 @@ export class ArcSlash {
         if (!this.landed && this.age >= this.delay) {
             this.landed = true;
             damageEnemies(world.enemies, this.alreadyHit, this.damage,
-                (enemy) => sectorHitsRect(this.origin, this.dir, this.range, this.arc, enemy));
+                (enemy) => sectorHitsRect(this.origin, this.dir, this.range, this.arc, enemy), this.onHit);
         }
         if (this.age >= this.delay + this.duration) this.done = true;
     }
@@ -56,16 +117,20 @@ export class ArcSlash {
     render(ctx) {
         ctx.save();
         ctx.fillStyle = this.color;
-        // Faint telegraph during the windup, then a fading flash on impact.
-        ctx.globalAlpha = this.landed ? 1 - (this.age - this.delay) / this.duration : 0.2;
+        ctx.globalAlpha = this.landed ? 0.65 * (1 - (this.age - this.delay) / this.duration) : 0.25;
         fillSector(ctx, this.origin, this.dir, this.range, this.arc);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = this.landed ? 1 - (this.age - this.delay) / this.duration : 0.55;
+        strokeSector(ctx, this.origin, this.dir, this.range, this.arc);
         ctx.restore();
     }
 }
 
 // Lunges the player along dir over `duration`, hitting everything the slice sweeps across.
 export class DashSlash {
-    constructor({ player, dir, distance, duration, range, arc, damage, color }) {
+    constructor({ player, dir, distance, duration, range, arc, damage, color, onHit }) {
+        this.onHit = onHit;
         this.player = player;
         this.dir = dir;
         this.distance = distance;
@@ -90,7 +155,7 @@ export class DashSlash {
 
         const origin = this.player.center;
         damageEnemies(world.enemies, this.alreadyHit, this.damage,
-            (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy));
+            (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy), this.onHit);
 
         if (this.age >= this.duration) this.done = true;
     }
@@ -98,15 +163,20 @@ export class DashSlash {
     render(ctx) {
         ctx.save();
         ctx.fillStyle = this.color;
-        ctx.globalAlpha = 1 - this.age / this.duration;
+        ctx.globalAlpha = 0.7 * (1 - this.age / this.duration);
         fillSector(ctx, this.player.center, this.dir, this.range, this.arc);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 1 - this.age / this.duration;
+        strokeSector(ctx, this.player.center, this.dir, this.range, this.arc);
         ctx.restore();
     }
 }
 
 // Spins two blades around the player. Each tick hits everything in the radius once.
 export class Spin {
-    constructor({ player, damage, radius, hits, interval, color }) {
+    constructor({ player, damage, radius, hits, interval, color, onHit }) {
+        this.onHit = onHit;
         this.player = player;
         this.damage = damage;
         this.radius = radius;
@@ -126,7 +196,7 @@ export class Spin {
             this.ticks += 1;
             const center = this.player.center;
             damageEnemies(world.enemies, new Set(), this.damage,
-                (enemy) => circleHitsRect(center, this.radius, enemy));
+                (enemy) => circleHitsRect(center, this.radius, enemy), this.onHit);
         }
         if (this.age >= this.lifetime) this.done = true;
     }
@@ -136,7 +206,11 @@ export class Spin {
         const angle = this.age * SPIN_SPEED;
         ctx.save();
         ctx.strokeStyle = this.color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.45 * Math.max(0, 1 - this.age / this.lifetime);
+        strokeRing(ctx, { x, y }, this.radius * 0.72);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
         ctx.globalAlpha = Math.max(0, 1 - this.age / this.lifetime);
         ctx.beginPath();
         for (const offset of [0, Math.PI]) {
@@ -144,13 +218,23 @@ export class Spin {
             ctx.lineTo(x + Math.cos(angle + offset) * this.radius, y + Math.sin(angle + offset) * this.radius);
         }
         ctx.stroke();
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        for (const offset of [0, Math.PI]) {
+            const tipX = Math.round(x + Math.cos(angle + offset) * this.radius);
+            const tipY = Math.round(y + Math.sin(angle + offset) * this.radius);
+            ctx.fillRect(tipX - 1, tipY - 1, 3, 3);
+        }
         ctx.restore();
     }
 }
 
 // Area hit at a point (ground slams, explosions, rain strikes). Lands after `delay`, then fades.
 export class Burst {
-    constructor({ x, y, radius, damage, delay = 0, duration, color }) {
+    constructor({ x, y, radius, damage, delay = 0, duration, color, onHit }) {
+        this.onHit = onHit;
         this.center = { x, y };
         this.radius = radius;
         this.damage = damage;
@@ -169,23 +253,43 @@ export class Burst {
         if (!this.landed && this.age >= this.delay) {
             this.landed = true;
             damageEnemies(world.enemies, this.alreadyHit, this.damage,
-                (enemy) => circleHitsRect(this.center, this.radius, enemy));
+                (enemy) => circleHitsRect(this.center, this.radius, enemy), this.onHit);
         }
         if (this.age >= this.delay + this.duration) this.done = true;
     }
 
     render(ctx) {
+        const impactAge = Math.max(0, this.age - this.delay);
+        const progress = Math.min(1, impactAge / this.duration);
         ctx.save();
         ctx.fillStyle = this.color;
-        ctx.globalAlpha = this.landed ? 1 - (this.age - this.delay) / this.duration : 0.2;
-        fillDisc(ctx, this.center, this.radius);
+        if (!this.landed) {
+            ctx.globalAlpha = 0.35;
+            fillDisc(ctx, this.center, this.radius * 0.65);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = 0.8;
+            strokeRing(ctx, this.center, this.radius * 0.65);
+        } else {
+            ctx.globalAlpha = 0.25 * (1 - progress);
+            fillDisc(ctx, this.center, this.radius * (0.25 + progress * 0.4));
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 1 - progress;
+            strokeRing(ctx, this.center, this.radius * progress);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = 0.8 * (1 - progress);
+            strokeRing(ctx, this.center, this.radius * progress * 0.72);
+        }
         ctx.restore();
     }
 }
 
 // Sector that grows from origin to `range`. Each enemy is hit once, when the wavefront reaches it.
 export class Shockwave {
-    constructor({ origin, dir, range, arc, damage, duration, color }) {
+    constructor({ origin, dir, range, arc, damage, duration, color, onHit }) {
+        this.onHit = onHit;
         this.origin = origin;
         this.dir = dir;
         this.range = range;
@@ -207,22 +311,28 @@ export class Shockwave {
         this.age += dt;
         const reach = this.range * this.progress;
         damageEnemies(world.enemies, this.alreadyHit, this.damage,
-            (enemy) => sectorHitsRect(this.origin, this.dir, reach, this.arc, enemy));
+            (enemy) => sectorHitsRect(this.origin, this.dir, reach, this.arc, enemy), this.onHit);
         if (this.age >= this.duration) this.done = true;
     }
 
     render(ctx) {
+        const reach = this.range * this.progress;
         ctx.save();
         ctx.fillStyle = this.color;
-        ctx.globalAlpha = 0.5 * (1 - this.progress);
-        fillSector(ctx, this.origin, this.dir, this.range * this.progress, this.arc);
+        ctx.globalAlpha = 0.25 * (1 - this.progress);
+        fillSector(ctx, this.origin, this.dir, reach, this.arc);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.9 * (1 - this.progress);
+        strokeSector(ctx, this.origin, this.dir, reach, this.arc);
         ctx.restore();
     }
 }
 
 // Drops single-point strikes at random spots in a disc around center for `duration` seconds.
 export class RainOfArrows {
-    constructor({ center, radius, duration, interval, damage, strikeRadius, color }) {
+    constructor({ center, radius, duration, interval, damage, strikeRadius, color, onHit }) {
+        this.onHit = onHit;
         this.center = center;
         this.radius = radius;
         this.duration = duration;
@@ -257,6 +367,7 @@ export class RainOfArrows {
                 damage: this.damage,
                 duration: RAIN_STRIKE_DURATION,
                 color: this.color,
+                onHit: this.onHit,
             }));
         }
         if (this.age >= this.duration) this.done = true;
@@ -266,10 +377,12 @@ export class RainOfArrows {
         ctx.save();
         ctx.strokeStyle = this.color;
         ctx.lineWidth = 1;
-        ctx.globalAlpha = 0.5 * (1 - this.age / this.duration);
-        ctx.beginPath();
-        ctx.arc(this.center.x, this.center.y, this.radius, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.globalAlpha = 0.35 * (1 - this.age / this.duration);
+        strokeRing(ctx, this.center, this.radius);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.65 * (1 - this.age / this.duration);
+        strokeRing(ctx, this.center, this.radius * 0.94);
         ctx.restore();
     }
 }

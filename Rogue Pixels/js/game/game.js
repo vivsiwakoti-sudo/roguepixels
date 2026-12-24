@@ -93,6 +93,7 @@ export class Game {
 
         this.weapon.update(dt);
         if (this.player.isAlive) {
+            if (this.input.wasPressed(this.config.controls.switchElement.code)) this.weapon.switchElement();
             this.effects.push(...this.weapon.handleInput(this.input, this.attackContext()));
         }
         this.updateEffects(dt);
@@ -152,7 +153,7 @@ export class Game {
         this.arena.render(ctx);
         for (const effect of this.effects) effect.render(ctx);
         for (const enemy of this.enemies) enemy.render(ctx);
-        this.player.render(ctx);
+        this.player.render(ctx, this.weapon.element.color);
         ctx.restore();
     }
 }

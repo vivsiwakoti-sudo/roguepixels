@@ -49,6 +49,12 @@ export class Enemy {
         this.attackCooldown = attackCooldown;
 
         this.attackTimer = 0;
+
+        this.burnTimer = 0;
+        this.burnDamage = 0; // per second
+        this.slowTimer = 0;
+        this.slowFactor = 1;
+        this.stunTimer = 0;
     }
 
     get isAlive() {
@@ -59,14 +65,35 @@ export class Enemy {
         this.health = Math.max(0, this.health - amount);
     }
 
+    // Re-applying a status refreshes it rather than stacking.
+    applyStatus({ burnDamage, burnDuration, slow, slowDuration, stunDuration }) {
+        if (burnDuration) {
+            this.burnDamage = this.burnTimer > 0 ? Math.max(this.burnDamage, burnDamage) : burnDamage;
+            this.burnTimer = Math.max(this.burnTimer, burnDuration);
+        }
+        if (slowDuration) {
+            this.slowFactor = this.slowTimer > 0 ? Math.min(this.slowFactor, slow) : slow;
+            this.slowTimer = Math.max(this.slowTimer, slowDuration);
+        }
+        if (stunDuration) this.stunTimer = Math.max(this.stunTimer, stunDuration);
+    }
+
     update(dt, target, arena, blockers) {
         this.attackTimer = Math.max(0, this.attackTimer - dt);
+
+        const stunned = this.stunTimer > 0;
+        const speed = this.slowTimer > 0 ? this.speed * this.slowFactor : this.speed;
+        if (this.burnTimer > 0) this.takeDamage(this.burnDamage * Math.min(dt, this.burnTimer));
+        this.burnTimer = Math.max(0, this.burnTimer - dt);
+        this.slowTimer = Math.max(0, this.slowTimer - dt);
+        this.stunTimer = Math.max(0, this.stunTimer - dt);
+        if (stunned || !this.isAlive) return;
 
         const dx = (target.x + target.width / 2) - (this.x + this.width / 2);
         const dy = (target.y + target.height / 2) - (this.y + this.height / 2);
         const distance = Math.hypot(dx, dy);
         if (distance > 0) {
-            const step = this.speed * dt;
+            const step = speed * dt;
             moveWithCollision(this, (dx / distance) * step, (dy / distance) * step, blockers);
             arena.clamp(this);
         }
@@ -81,12 +108,41 @@ export class Enemy {
     render(ctx) {
         const x = Math.round(this.x);
         const y = Math.round(this.y);
+        ctx.fillStyle = '#1b1118';
+        ctx.fillRect(x - 1, y - 1, this.width + 2, this.height + 2);
         if (this.accentColor) {
             ctx.fillStyle = this.accentColor;
             ctx.fillRect(x - 2, y - 2, this.width + 4, this.height + 4);
         }
         ctx.fillStyle = this.color;
         ctx.fillRect(x, y, this.width, this.height);
+
+        const eyeY = y + Math.max(2, Math.floor(this.height / 3));
+        const eyeGap = Math.max(3, Math.floor(this.width / 4));
+        ctx.fillStyle = this.accentColor ? '#fff3b0' : '#ffcdd2';
+        ctx.fillRect(x + Math.floor(this.width / 2) - eyeGap - 1, eyeY, 2, 2);
+        ctx.fillRect(x + Math.floor(this.width / 2) + eyeGap - 1, eyeY, 2, 2);
+        ctx.fillStyle = '#31121b';
+        ctx.fillRect(x + Math.floor(this.width / 2) - 2, y + Math.floor(this.height * 2 / 3), 4, 2);
+
+        if (this.slowTimer > 0) {
+            ctx.fillStyle = 'rgba(129, 212, 250, 0.55)';
+            ctx.fillRect(x, y, this.width, this.height);
+        }
+        if (this.burnTimer > 0) {
+            const flicker = Math.floor(this.burnTimer * 12) % 2;
+            ctx.fillStyle = '#ff9800';
+            ctx.fillRect(x + 1 + flicker, y + this.height - 4, 2, 4);
+            ctx.fillRect(x + this.width - 3 - flicker, y + this.height - 6, 2, 6);
+            ctx.fillStyle = '#ffeb3b';
+            ctx.fillRect(x + Math.floor(this.width / 2) - 1, y + this.height - 3 - flicker, 2, 3);
+        }
+        if (this.stunTimer > 0) {
+            ctx.fillStyle = '#fff59d';
+            for (const offset of [-5, 0, 5]) {
+                ctx.fillRect(x + Math.floor(this.width / 2) + offset - 1, y - HEALTH_BAR_OFFSET - 4, 2, 2);
+            }
+        }
 
         const barY = y - HEALTH_BAR_OFFSET;
         const ratio = Math.max(0, this.health / this.maxHealth);

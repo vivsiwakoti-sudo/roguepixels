@@ -21,14 +21,28 @@ export function resolveLoadout(config, weaponId, playstyleId) {
         // Rounding removes float noise (100 * 1.1 is 110.00000000000001), which would otherwise show up in the HUD.
         player[stat] = Number((config.player[stat] * multiplier(stat)).toFixed(6));
     }
+    player.appearance = playstyle.appearance ?? {
+        body: player.color,
+        light: '#a5eaff',
+        trim: '#ffffff',
+        style: 'balanced',
+    };
 
     const overrides = playstyle.abilities?.[weaponId] ?? {};
-    const moveset = {};
-    for (const slot of SLOTS) {
-        moveset[slot] = resolveAttack(weapon.moveset[slot], overrides[slot], slot, multiplier, playstyle.cooldownMultiplier ?? 1);
-    }
+    const resolveMoveset = (base) => Object.fromEntries(SLOTS.map((slot) => [
+        slot,
+        resolveAttack(base[slot], overrides[slot], slot, multiplier, playstyle.cooldownMultiplier ?? 1),
+    ]));
+    const attacks = weapon.elements
+        ? {
+            elements: Object.fromEntries(Object.entries(weapon.elements).map(([id, element]) => [
+                id,
+                { ...element, moveset: resolveMoveset(element.moveset) },
+            ])),
+        }
+        : { moveset: resolveMoveset(weapon.moveset) };
 
-    return { player, weapon: { name: weapon.name, moveset }, playstyle: { name: playstyle.name } };
+    return { player, weapon: { name: weapon.name, ...attacks }, playstyle: { name: playstyle.name } };
 }
 
 function resolveAttack(baseAttack, override, slot, multiplier, cooldownMultiplier) {

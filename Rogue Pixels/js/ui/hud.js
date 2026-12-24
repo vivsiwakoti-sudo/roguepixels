@@ -1,5 +1,6 @@
 export class Hud {
-    constructor(root, abilitiesRoot) {
+    constructor(root, abilitiesRoot, switchLabel) {
+        this.switchLabel = switchLabel;
         this.root = root;
         this.abilitiesRoot = abilitiesRoot;
         this.fill = root.querySelector('.hud-bar-fill');
@@ -8,7 +9,7 @@ export class Hud {
 
         this.weaponName = abilitiesRoot.querySelector('.weapon-name');
         this.abilityBar = abilitiesRoot.querySelector('.ability-bar');
-        this.abilityWeapon = null; // weapon whose cells are currently built
+        this.abilitySlots = null; // weapon slots whose cells are currently built
         this.cells = [];
     }
 
@@ -36,7 +37,7 @@ export class Hud {
     }
 
     updateAbilities(weapon) {
-        if (weapon !== this.abilityWeapon) this.buildAbilities(weapon);
+        if (weapon.slots !== this.abilitySlots) this.buildAbilities(weapon);
 
         weapon.slots.forEach((slot, index) => {
             const cell = this.cells[index];
@@ -49,12 +50,15 @@ export class Hud {
 
     // Built with createElement and textContent only, so config strings are never parsed as HTML.
     buildAbilities(weapon) {
-        this.abilityWeapon = weapon;
-        this.weaponName.textContent = weapon.name;
+        this.abilitySlots = weapon.slots;
+        const { name, color = '' } = weapon.element;
+        this.weaponName.textContent = name ? `${weapon.name} - ${name}  [${this.switchLabel}: switch]` : weapon.name;
+        this.weaponName.style.color = color;
         this.abilityBar.replaceChildren();
         this.cells = weapon.slots.map((slot) => {
             const cell = document.createElement('div');
             cell.className = 'ability';
+            cell.style.borderColor = color;
 
             // The overlay is appended first so it paints behind the text.
             const overlay = document.createElement('div');

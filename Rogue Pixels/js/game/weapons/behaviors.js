@@ -1,4 +1,4 @@
-import { ArcSlash, Burst, DashSlash, RainOfArrows, Shockwave, Spin } from './effects.js';
+import { Aegis, ArcSlash, Burst, DashSlash, RainOfArrows, Shockwave, Spin } from './effects.js';
 import { Projectile } from './projectile.js';
 import { degToRad, rotate } from './geometry.js';
 
@@ -7,6 +7,20 @@ import { degToRad, rotate } from './geometry.js';
 // ctx = { player, dir (unit vector toward aim), aimPoint (world px, or null without a mouse), charge (0..1) }
 
 const lerp = (a, b, t) => a + (b - a) * t;
+
+function hitEffect(attack, player) {
+    return (enemy, damageDealt) => {
+        enemy.applyStatus(attack);
+        if (attack.lifesteal) player.heal(damageDealt * attack.lifesteal);
+    };
+}
+
+// The aim point, limited to `range` from the player. With no mouse aim, it's at max range.
+function targetPoint(range, player, dir, aimPoint) {
+    const origin = player.center;
+    const reach = aimPoint ? Math.min(Math.hypot(aimPoint.x - origin.x, aimPoint.y - origin.y), range) : range;
+    return { x: origin.x + dir.x * reach, y: origin.y + dir.y * reach };
+}
 
 function shootArrow(attack, player, dir, overrides = {}) {
     const { x, y } = player.center;
@@ -21,13 +35,20 @@ function shootArrow(attack, player, dir, overrides = {}) {
         explosionRadius: attack.explosionRadius,
         explosionDamage: attack.explosionDamage,
         color: attack.color,
+        onHit: hitEffect(attack, player),
         ...overrides,
     });
 }
 
 export const BEHAVIORS = {
+    guard: (attack, { player }) => {
+        player.grantInvulnerability(attack.duration);
+        return [new Aegis({ player, duration: attack.duration, color: attack.color })];
+    },
+
     slash: (attack, { player, dir }) => [
         new ArcSlash({
+            onHit: hitEffect(attack, player),
             origin: player.center,
             dir,
             range: attack.range,
@@ -43,6 +64,7 @@ export const BEHAVIORS = {
         player.lockMovement(attack.duration);
         return [
             new DashSlash({
+                onHit: hitEffect(attack, player),
                 player,
                 dir,
                 distance: attack.distance,
@@ -57,6 +79,7 @@ export const BEHAVIORS = {
 
     spin: (attack, { player }) => [
         new Spin({
+            onHit: hitEffect(attack, player),
             player,
             damage: attack.damage,
             radius: attack.radius,
@@ -70,6 +93,7 @@ export const BEHAVIORS = {
         const { x, y } = player.center;
         return [
             new Burst({
+                onHit: hitEffect(attack, player),
                 x,
                 y,
                 radius: attack.radius,
@@ -81,8 +105,22 @@ export const BEHAVIORS = {
         ];
     },
 
+    // Like slam, but lands at the aim point.
+    blast: (attack, { player, dir, aimPoint }) => [
+        new Burst({
+            ...targetPoint(attack.range, player, dir, aimPoint),
+            onHit: hitEffect(attack, player),
+            radius: attack.radius,
+            damage: attack.damage,
+            delay: attack.delay,
+            duration: attack.duration,
+            color: attack.color,
+        }),
+    ],
+
     shockwave: (attack, { player, dir }) => [
         new Shockwave({
+            onHit: hitEffect(attack, player),
             origin: player.center,
             dir,
             range: attack.range,
@@ -115,22 +153,16 @@ export const BEHAVIORS = {
             shootArrow(attack, player, rotate(dir, degToRad((i - middle) * attack.spread))));
     },
 
-    // Rain lands at the aim point, limited to `range` from the player. With no mouse aim, it lands at max range.
-    rain: (attack, { player, dir, aimPoint }) => {
-        const origin = player.center;
-        const reach = aimPoint
-            ? Math.min(Math.hypot(aimPoint.x - origin.x, aimPoint.y - origin.y), attack.range)
-            : attack.range;
-        return [
-            new RainOfArrows({
-                center: { x: origin.x + dir.x * reach, y: origin.y + dir.y * reach },
-                radius: attack.radius,
-                duration: attack.duration,
-                interval: attack.interval,
-                damage: attack.damage,
-                strikeRadius: attack.strikeRadius,
-                color: attack.color,
-            }),
-        ];
-    },
+    rain: (attack, { player, dir, aimPoint }) => [
+        new RainOfArrows({
+            onHit: hitEffect(attack, player),
+            center: targetPoint(attack.range, player, dir, aimPoint),
+            radius: attack.radius,
+            duration: attack.duration,
+            interval: attack.interval,
+            damage: attack.damage,
+            strikeRadius: attack.strikeRadius,
+            color: attack.color,
+        }),
+    ],
 };

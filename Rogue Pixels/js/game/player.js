@@ -3,7 +3,7 @@ import { moveWithCollision } from '../engine/collision.js';
 const BLINK_INTERVAL = 0.1; // seconds per on/off blink while invulnerable
 
 export class Player {
-    constructor({ x, y, width, height, speed, maxHealth, color, invulnerabilityDuration, resistance }) {
+    constructor({ x, y, width, height, speed, maxHealth, color, appearance, invulnerabilityDuration, resistance }) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -12,6 +12,7 @@ export class Player {
         this.maxHealth = maxHealth;
         this.health = maxHealth;
         this.color = color;
+        this.appearance = appearance ?? { body: color, light: '#a5eaff', trim: '#ffffff', style: 'balanced' };
         this.invulnerabilityDuration = invulnerabilityDuration;
         this.resistance = resistance;
 
@@ -36,6 +37,14 @@ export class Player {
         if (!this.canBeHit()) return;
         this.health = Math.max(0, this.health - amount / this.resistance);
         this.invulnerabilityTimer = this.invulnerabilityDuration;
+    }
+
+    heal(amount) {
+        if (this.isAlive) this.health = Math.min(this.maxHealth, this.health + amount);
+    }
+
+    grantInvulnerability(duration) {
+        this.invulnerabilityTimer = Math.max(this.invulnerabilityTimer, duration);
     }
 
     // Used by upgrades. Raising max health also heals by the same amount; lowering it clamps current health.
@@ -77,14 +86,66 @@ export class Player {
         arena.clamp(this);
     }
 
-    render(ctx) {
+    // hatColor gives the mage a hat in the active element's color.
+    render(ctx, hatColor) {
         const blinkHidden = this.invulnerabilityTimer > 0
             && Math.floor(this.invulnerabilityTimer / BLINK_INTERVAL) % 2 === 0;
 
-        // Draw at whole-pixel coordinates to keep the pixel-art grid crisp.
-        if (!blinkHidden) {
-            ctx.fillStyle = this.color;
-            ctx.fillRect(Math.round(this.x), Math.round(this.y), this.width, this.height);
+        if (blinkHidden) return;
+
+        const x = Math.round(this.x);
+        const y = Math.round(this.y);
+        ctx.save();
+        ctx.fillStyle = '#102335';
+        ctx.fillRect(x - 1, y + 1, this.width + 2, this.height + 2);
+        ctx.fillStyle = '#183d58';
+        ctx.fillRect(x - 1, y - 1, this.width + 2, this.height + 2);
+        ctx.fillStyle = this.appearance.body;
+        ctx.fillRect(x, y, this.width, this.height);
+
+        ctx.fillStyle = this.appearance.light;
+        ctx.fillRect(x + 2, y + 2, this.width - 4, 2);
+        ctx.fillStyle = '#0c2437';
+        ctx.fillRect(x + 2, y + this.height - 3, this.width - 4, 2);
+
+        if (this.appearance.style === 'berserker') {
+            ctx.fillStyle = this.appearance.trim;
+            ctx.fillRect(x + 1, y + 1, 3, 2);
+            ctx.fillRect(x + this.width - 4, y + 1, 3, 2);
+            ctx.fillStyle = '#751d25';
+            ctx.fillRect(x + 2, y + this.height - 5, this.width - 4, 2);
+        } else if (this.appearance.style === 'paladin') {
+            ctx.fillStyle = this.appearance.trim;
+            ctx.fillRect(x + Math.floor(this.width / 2) - 1, y + 4, 2, 5);
+            ctx.fillRect(x + Math.floor(this.width / 2) - 3, y + 5, 6, 2);
+        } else {
+            ctx.fillStyle = this.appearance.trim;
+            ctx.fillRect(x + 2, y + 5, this.width - 4, 1);
         }
+
+        const eyeX = Math.round(x + this.width / 2 + this.facing.x * 2) - 1;
+        const eyeY = Math.round(y + this.height / 2 + this.facing.y * 2) - 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(eyeX, eyeY, 2, 2);
+
+        if (hatColor) {
+            ctx.fillStyle = '#102335';
+            ctx.fillRect(x - 3, y - 2, this.width + 6, 3);
+            ctx.fillStyle = hatColor;
+            ctx.fillRect(x - 2, y - 1, this.width + 4, 1);
+            ctx.fillRect(x + 2, y - 4, this.width - 4, 3);
+            ctx.fillRect(x + 4, y - 7, this.width - 8, 3);
+            ctx.fillRect(x + 5, y - 9, 2, 2);
+            ctx.fillRect(x + this.width + 2, y + 2, 3, 3); // staff orb
+            ctx.fillStyle = '#8d6e63';
+            ctx.fillRect(x + this.width + 3, y + 5, 1, this.height - 4);
+        }
+
+        if (this.invulnerabilityTimer > 0) {
+            ctx.strokeStyle = this.appearance.trim;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x - 2, y - 2, this.width + 4, this.height + 4);
+        }
+        ctx.restore();
     }
 }

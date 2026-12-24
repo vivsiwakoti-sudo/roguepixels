@@ -34,6 +34,7 @@ export const CONFIG = {
             r: { code: 'KeyR', label: 'R' },
             f: { code: 'KeyF', label: 'F' },
         },
+        switchElement: { code: 'Space', label: 'SPACE' },
         openMenu: 'Escape',
     },
 
@@ -41,6 +42,9 @@ export const CONFIG = {
     // trigger: 'hold' = auto-fires while held, 'press' = fires once per press,
     //          'charge' = hold to charge, fires on release.
     // All distances are in logical pixels; cooldown and durations are in seconds.
+    // A weapon has either one `moveset`, or several `elements` (each with its own moveset) to switch between.
+    // Optional on-hit numbers: burnDamage (per second) + burnDuration, slow (speed multiplier) + slowDuration,
+    // stunDuration, lifesteal (fraction of damage dealt that heals the player).
     weapons: {
         sword: {
             name: 'Sword',
@@ -64,6 +68,59 @@ export const CONFIG = {
                 f: { name: 'Rain', behavior: 'rain', trigger: 'press', damage: 15, cooldown: 20, range: 220, radius: 56, duration: 2.5, interval: 0.1, strikeRadius: 6, color: 'rgba(215, 204, 200, 0.8)' },
             },
         },
+        mage: {
+            name: 'Mage',
+            elements: {
+                fire: {
+                    name: 'Fire',
+                    color: '#ff7043',
+                    moveset: {
+                        m1: { name: 'Firebolt', behavior: 'arrow', trigger: 'hold', damage: 16, cooldown: 0.4, speed: 260, maxDistance: 220, burnDamage: 4, burnDuration: 2, color: '#ff7043' },
+                        m2: { name: 'Fireball', behavior: 'explosiveArrow', trigger: 'press', damage: 10, cooldown: 2.5, speed: 220, maxDistance: 240, explosionRadius: 34, explosionDamage: 35, burnDamage: 6, burnDuration: 2, color: '#ff5722' },
+                        q: { name: 'Flame Wave', behavior: 'shockwave', trigger: 'press', damage: 30, cooldown: 4, range: 64, arc: 70, duration: 0.35, burnDamage: 8, burnDuration: 3, color: 'rgba(255, 112, 67, 0.9)' },
+                        e: { name: 'Nova', behavior: 'slam', trigger: 'press', damage: 30, cooldown: 6, radius: 42, delay: 0.1, duration: 0.3, burnDamage: 8, burnDuration: 3, color: 'rgba(255, 171, 64, 0.9)' },
+                        r: { name: 'Meteor', behavior: 'blast', trigger: 'press', damage: 90, cooldown: 10, range: 180, radius: 44, delay: 0.7, duration: 0.4, burnDamage: 10, burnDuration: 3, color: 'rgba(244, 67, 54, 0.9)' },
+                        f: { name: 'Firestorm', behavior: 'rain', trigger: 'press', damage: 18, cooldown: 20, range: 200, radius: 56, duration: 2.5, interval: 0.1, strikeRadius: 10, burnDamage: 8, burnDuration: 2, color: 'rgba(255, 112, 67, 0.9)' },
+                    },
+                },
+                ice: {
+                    name: 'Ice',
+                    color: '#81d4fa',
+                    moveset: {
+                        m1: { name: 'Ice Shard', behavior: 'arrow', trigger: 'hold', damage: 15, cooldown: 0.35, speed: 340, maxDistance: 240, slow: 0.6, slowDuration: 1.5, color: '#81d4fa' },
+                        m2: { name: 'Frost Fan', behavior: 'volley', trigger: 'press', damage: 12, cooldown: 3, count: 5, spread: 10, speed: 280, maxDistance: 160, slow: 0.5, slowDuration: 2, color: '#b3e5fc' },
+                        q: { name: 'Frost Nova', behavior: 'slam', trigger: 'press', damage: 15, cooldown: 7, radius: 42, delay: 0.1, duration: 0.3, stunDuration: 1.5, color: 'rgba(129, 212, 250, 0.9)' },
+                        e: { name: 'Ice Lance', behavior: 'piercingArrow', trigger: 'press', damage: 40, cooldown: 5, speed: 420, maxDistance: 320, pierce: 4, slow: 0.4, slowDuration: 2.5, color: '#e1f5fe' },
+                        r: { name: 'Glacier', behavior: 'blast', trigger: 'press', damage: 40, cooldown: 10, range: 180, radius: 36, delay: 0.35, duration: 0.4, stunDuration: 2, color: 'rgba(179, 229, 252, 0.9)' },
+                        f: { name: 'Blizzard', behavior: 'rain', trigger: 'press', damage: 10, cooldown: 20, range: 200, radius: 68, duration: 3.5, interval: 0.08, strikeRadius: 8, slow: 0.35, slowDuration: 1.5, color: 'rgba(225, 245, 254, 0.9)' },
+                    },
+                },
+                earth: {
+                    name: 'Earth',
+                    color: '#a1887f',
+                    moveset: {
+                        m1: { name: 'Rock', behavior: 'arrow', trigger: 'hold', damage: 28, cooldown: 0.6, speed: 220, maxDistance: 190, color: '#a1887f' },
+                        m2: { name: 'Boulder', behavior: 'chargedArrow', trigger: 'charge', minDamage: 30, maxDamage: 100, minSpeed: 160, maxSpeed: 320, maxCharge: 1.2, maxDistance: 260, cooldown: 1.5, stunDuration: 0.6, color: '#8d6e63' },
+                        q: { name: 'Spikes', behavior: 'blast', trigger: 'press', damage: 40, cooldown: 3, range: 120, radius: 24, delay: 0.2, duration: 0.25, stunDuration: 0.5, color: 'rgba(161, 136, 127, 0.9)' },
+                        e: { name: 'Stone Orbit', behavior: 'spin', trigger: 'press', damage: 18, cooldown: 6, radius: 30, hits: 4, interval: 0.25, color: 'rgba(188, 170, 164, 0.9)' },
+                        r: { name: 'Quake', behavior: 'slam', trigger: 'press', damage: 50, cooldown: 9, radius: 60, delay: 0.4, duration: 0.35, stunDuration: 1.2, color: 'rgba(141, 110, 99, 0.9)' },
+                        f: { name: 'Fissure', behavior: 'shockwave', trigger: 'press', damage: 110, cooldown: 18, range: 140, arc: 30, duration: 0.6, stunDuration: 1, color: 'rgba(215, 160, 110, 0.9)' },
+                    },
+                },
+                dark: {
+                    name: 'Dark',
+                    color: '#ba68c8',
+                    moveset: {
+                        m1: { name: 'Shadow Bolt', behavior: 'piercingArrow', trigger: 'hold', damage: 16, cooldown: 0.45, speed: 280, maxDistance: 230, pierce: 1, lifesteal: 0.05, color: '#ba68c8' },
+                        m2: { name: 'Scythe', behavior: 'slash', trigger: 'press', damage: 35, cooldown: 1.5, range: 30, arc: 160, delay: 0.1, duration: 0.2, lifesteal: 0.15, color: 'rgba(171, 71, 188, 0.8)' },
+                        q: { name: 'Shadow Step', behavior: 'dashSlash', trigger: 'press', damage: 30, cooldown: 4, range: 18, arc: 140, distance: 72, duration: 0.15, lifesteal: 0.1, color: 'rgba(123, 31, 162, 0.9)' },
+                        e: { name: 'Drain', behavior: 'slam', trigger: 'press', damage: 25, cooldown: 8, radius: 40, delay: 0.2, duration: 0.3, lifesteal: 0.4, color: 'rgba(206, 147, 216, 0.9)' },
+                        r: { name: 'Void Orb', behavior: 'blast', trigger: 'press', damage: 75, cooldown: 10, range: 170, radius: 40, delay: 0.5, duration: 0.4, lifesteal: 0.1, color: 'rgba(106, 27, 154, 0.95)' },
+                        f: { name: 'Eclipse', behavior: 'shockwave', trigger: 'press', damage: 80, cooldown: 22, range: 110, arc: 360, duration: 0.6, lifesteal: 0.15, color: 'rgba(156, 39, 176, 0.9)' },
+                    },
+                },
+            },
+        },
     },
 
     // Playstyles change the player's base stats through multipliers (1 = unchanged), and can replace
@@ -75,12 +132,14 @@ export const CONFIG = {
         balanced: {
             name: 'Balanced',
             stats: { maxHealth: 1.1, speed: 1.1, attackDamage: 1.1, attackSpeed: 1.1, resistance: 1.1 },
+            appearance: { body: '#4fc3f7', light: '#a5eaff', trim: '#ffffff', style: 'balanced' },
             cooldownMultiplier: 1,
             abilities: {},
         },
         berserker: {
             name: 'Berserker',
             stats: { maxHealth: 0.9, resistance: 0.75, attackSpeed: 1.5 },
+            appearance: { body: '#d8433e', light: '#ff8a65', trim: '#ffca28', style: 'berserker' },
             cooldownMultiplier: 0.65,
             abilities: {
                 sword: {
@@ -88,6 +147,24 @@ export const CONFIG = {
                 },
                 bow: {
                     m2: { name: 'Barrage', behavior: 'volley', trigger: 'press', damage: 12, cooldown: 3, count: 5, spread: 8, speed: 300, maxDistance: 260, color: '#ffe082' },
+                },
+            },
+        },
+        paladin: {
+            name: 'Paladin',
+            stats: { maxHealth: 1.5, speed: 0.85 },
+            appearance: { body: '#dfe8f3', light: '#fff8e1', trim: '#ffc928', style: 'paladin' },
+            cooldownMultiplier: 1,
+            abilities: {
+                sword: {
+                    m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
+                },
+                bow: {
+                    m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
+                },
+                mage: {
+                    // Shared, so switching elements can't chain Aegis into permanent invulnerability.
+                    m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, sharedCooldown: true, color: 'rgba(255, 202, 40, 0.9)' },
                 },
             },
         },
