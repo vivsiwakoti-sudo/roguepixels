@@ -105,6 +105,17 @@ export const CONFIG = {
             attackRange: 4,           // px outside the enemy's body where it can still hit the player
             attackCooldown: 1,        // seconds between enemy attacks
         },
+        strong: {
+            width: 18,
+            height: 18,
+            color: '#7b1fa2',
+            accentColor: '#ffca28',
+            healthMultiplier: 3.5,
+            speedMultiplier: 0.65,
+            damageMultiplier: 1.25,
+            attackRange: 6,
+            attackCooldown: 1,
+        },
     },
 
     // Each stage is a new world with random enemy placement. Clearing every enemy completes the stage.
@@ -112,6 +123,7 @@ export const CONFIG = {
         enemyHealthPerStage: 0.15,   // enemy health grows linearly: stage N uses 1 + N * this
         enemyDamagePerStage: 0.1,    // enemy damage grows linearly: stage N uses 1 + N * this
         minSpawnDistance: 160,       // px between enemy centers, and between an enemy and the player's start
+        strongEnemyChance: 0.25,
     },
     stageEnemies: ['basic', 'basic', 'basic', 'basic'], // enemy types spawned in every stage
 

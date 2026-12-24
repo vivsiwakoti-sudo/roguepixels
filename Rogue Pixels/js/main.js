@@ -13,8 +13,12 @@ const input = new Input();
 const hud = new Hud(document.getElementById('hud'), document.getElementById('abilities'));
 const upgradeScreen = new UpgradeScreen(document.getElementById('upgrade-overlay'));
 let game = null; // one Game per run; null while the menu is open
+let lastRun = null;
+let endScreenShown = false;
 
 function startRun({ weapon, playstyle }) {
+    lastRun = { weapon, playstyle };
+    endScreenShown = false;
     game = new Game({
         config: CONFIG,
         loadout: resolveLoadout(CONFIG, weapon, playstyle),
@@ -23,6 +27,7 @@ function startRun({ weapon, playstyle }) {
         hud,
         upgradeScreen,
     });
+    endScreen.hide();
     menu.hide();
     hud.show();
     // The click that started the run shouldn't also count as an in-game press.
@@ -31,12 +36,33 @@ function startRun({ weapon, playstyle }) {
 
 function returnToMenu() {
     game = null;
+    endScreenShown = false;
+    endScreen.hide();
     upgradeScreen.hide();
     hud.hide();
     menu.show();
 }
 
+class EndScreen {
+    constructor(root, onRetry, onMenu) {
+        this.root = root;
+        this.summary = root.querySelector('.endscreen-summary');
+        root.querySelector('.endscreen-retry').addEventListener('click', onRetry);
+        root.querySelector('.endscreen-menu').addEventListener('click', onMenu);
+    }
+
+    show(stage) {
+        this.summary.textContent = `You reached wave ${stage}.`;
+        this.root.hidden = false;
+    }
+
+    hide() {
+        this.root.hidden = true;
+    }
+}
+
 const menu = new Menu(document.getElementById('menu'), CONFIG, startRun);
+const endScreen = new EndScreen(document.getElementById('endscreen'), () => startRun(lastRun), returnToMenu);
 
 const loop = new GameLoop({
     update: (dt) => {
@@ -45,6 +71,10 @@ const loop = new GameLoop({
 
         if (game) {
             game.update(dt);
+            if (game.isGameOver && !endScreenShown) {
+                endScreen.show(game.stage + 1);
+                endScreenShown = true;
+            }
         } else {
             // With no run active nothing consumes input, so clear it to keep stale presses out of the next run.
             input.flush();

@@ -21,6 +21,7 @@ export class Game {
 
         this.ownedUpgrades = []; // ids, in pick order. Lives as long as this Game, so it resets on death and new runs.
         this.isChoosingUpgrade = false;
+        this.isGameOver = false;
 
         this.loadStage(0);
         this.openUpgradeOffers(config.upgradeSchedule.startingUpgrades, () => {});
@@ -80,6 +81,8 @@ export class Game {
     }
 
     update(dt) {
+        if (this.isGameOver) return;
+
         if (this.isChoosingUpgrade) {
             this.upgradeScreen.update(this.input);
             this.input.flush();
@@ -107,6 +110,7 @@ export class Game {
         this.input.flush();
 
         if (this.player.isAlive && this.enemies.length === 0) this.completeStage();
+        this.isGameOver = !this.player.isAlive;
     }
 
     // Aim comes from the mouse in world space. Without a mouse yet, attacks use the facing direction.

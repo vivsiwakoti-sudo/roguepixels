@@ -23,6 +23,7 @@ export function createEnemy(definition, playerBase, x, y, scaling = { health: 1,
         width: definition.width,
         height: definition.height,
         color: definition.color,
+        accentColor: definition.accentColor,
         attackRange: definition.attackRange,
         attackCooldown: definition.attackCooldown,
         speed: stats.speed,
@@ -32,12 +33,13 @@ export function createEnemy(definition, playerBase, x, y, scaling = { health: 1,
 }
 
 export class Enemy {
-    constructor({ x, y, width, height, color, maxHealth, speed, damage, attackRange, attackCooldown }) {
+    constructor({ x, y, width, height, color, accentColor, maxHealth, speed, damage, attackRange, attackCooldown }) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
         this.color = color;
+        this.accentColor = accentColor;
 
         this.maxHealth = maxHealth;
         this.health = maxHealth;
@@ -79,6 +81,10 @@ export class Enemy {
     render(ctx) {
         const x = Math.round(this.x);
         const y = Math.round(this.y);
+        if (this.accentColor) {
+            ctx.fillStyle = this.accentColor;
+            ctx.fillRect(x - 2, y - 2, this.width + 4, this.height + 4);
+        }
         ctx.fillStyle = this.color;
         ctx.fillRect(x, y, this.width, this.height);
 

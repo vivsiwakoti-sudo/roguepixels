@@ -20,16 +20,28 @@ export function createStage(config, stage, rng = Math.random) {
 
         const center = findSpawnCenter(arena, definition, taken, rng, config.stages.minSpawnDistance);
         taken.push(center);
-        return createEnemy(
-            definition,
-            config.player,
-            center.x - definition.width / 2,
-            center.y - definition.height / 2,
-            scaling,
-        );
+        return createAtCenter(definition, center, config, scaling);
     });
 
+    if (rng() < config.stages.strongEnemyChance) {
+        const definition = config.enemyTypes.strong;
+        if (!definition) throw new Error('Missing enemy type "strong" in config.enemyTypes');
+
+        const center = findSpawnCenter(arena, definition, taken, rng, config.stages.minSpawnDistance);
+        enemies.push(createAtCenter(definition, center, config, scaling));
+    }
+
     return { arena, enemies };
+}
+
+function createAtCenter(definition, center, config, scaling) {
+    return createEnemy(
+        definition,
+        config.player,
+        center.x - definition.width / 2,
+        center.y - definition.height / 2,
+        scaling,
+    );
 }
 
 // Tries a few random centers and keeps the first one far enough from `taken`.
