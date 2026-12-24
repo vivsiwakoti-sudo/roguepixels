@@ -6,7 +6,7 @@ import { Weapon } from './weapons/weapon.js';
 import { computeModifiers, pickUpgradeChoices } from './upgrades/upgrades.js';
 
 export class Game {
-    constructor({ config, loadout, display, input, hud, upgradeScreen, worldId = 1 }) {
+    constructor({ config, loadout, display, input, hud, upgradeScreen, audio = null, worldId = 1 }) {
         this.config = config;
         this.world = config.worlds.find((world) => world.id === worldId);
         if (!this.world) throw new Error(`Unknown world "${worldId}"`);
@@ -15,11 +15,13 @@ export class Game {
         this.input = input;
         this.hud = hud;
         this.upgradeScreen = upgradeScreen;
+        this.audio = audio;
 
         this.camera = new Camera();
         // Position is set by loadStage. Upgrades are applied from loadout values, so they never compound.
         this.player = new Player({ ...loadout.player, x: 0, y: 0 });
-        this.weapon = new Weapon(loadout.weapon, config.controls.weaponSlots);
+        this.player.onDamage = (kind) => this.audio?.playPlayerHit(kind);
+        this.weapon = new Weapon(loadout.weapon, config.controls.weaponSlots, audio, loadout.playstyle.name);
 
         this.ownedUpgrades = []; // ids, in pick order. Lives as long as this Game, so it resets on death and new runs.
         this.isChoosingUpgrade = false;
@@ -37,6 +39,12 @@ export class Game {
         this.stage = stage;
         this.arena = arena;
         this.enemies = enemies;
+        for (const enemy of enemies) {
+            enemy.onDamage = ({ type }) => {
+                if (type === 'critical') this.audio?.playCriticalHit();
+                else if (type !== 'burn' && type !== 'poison') this.audio?.playEnemyHit(enemy.typeId);
+            };
+        }
         this.dyingEnemies = [];
         this.effects = []; // live attacks: slashes, projectiles, explosions, etc.
 
@@ -102,6 +110,10 @@ export class Game {
 
     update(dt) {
         this.updateDyingEnemies(dt);
+        this.player.updateDeathAnimation(dt);
+        if (this.isGameOver || this.transitionTimer > 0 || this.isChoosingUpgrade) {
+            this.weapon.updateVisuals(dt);
+        }
         if (this.isGameOver) return;
 
         if (this.transitionTimer > 0) {
@@ -153,7 +165,10 @@ export class Game {
         const alive = [];
         for (const enemy of this.enemies) {
             if (enemy.isAlive) alive.push(enemy);
-            else this.dyingEnemies.push(enemy);
+            else {
+                this.audio?.playEnemyDeath(enemy.typeId, enemy.boss !== null);
+                this.dyingEnemies.push(enemy);
+            }
         }
         this.enemies = alive;
     }

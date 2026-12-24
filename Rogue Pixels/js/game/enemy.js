@@ -30,7 +30,7 @@ export function deriveEnemyStats(definition, playerBase) {
 }
 
 // scaling multiplies the derived health and damage, so stages can make enemies tougher without changing their base stats.
-export function createEnemy(definition, playerBase, x, y, scaling = { health: 1, damage: 1 }) {
+export function createEnemy(definition, playerBase, x, y, scaling = { health: 1, damage: 1 }, typeId) {
     const stats = deriveEnemyStats(definition, playerBase);
     return new Enemy({
         x,
@@ -45,6 +45,7 @@ export function createEnemy(definition, playerBase, x, y, scaling = { health: 1,
         maxHealth: stats.maxHealth * scaling.health,
         damage: stats.damage * scaling.damage,
         boss: definition.boss,
+        typeId: typeId ?? definition.typeId ?? definition.archetype ?? 'basic',
         archetype: definition.archetype,
         behavior: definition.behavior,
         statusResistance: definition.statusResistance,
@@ -66,6 +67,7 @@ export class Enemy {
         attackRange,
         attackCooldown,
         boss,
+        typeId,
         archetype,
         behavior,
         statusResistance,
@@ -89,6 +91,7 @@ export class Enemy {
         this.statusResistance = statusResistance ?? {};
         this.knockbackMultiplier = knockbackMultiplier ?? 1;
         this.boss = boss ?? null;
+        this.typeId = typeId ?? this.archetype;
         this.patternPhase = 'cooldown';
         this.patternTimer = this.boss?.attackPattern.cooldown ?? 0;
 
@@ -107,6 +110,14 @@ export class Enemy {
         this.knockbackY = 0;
         this.knockbackTimer = 0;
         this.damageNumbers = [];
+        this.animationTime = 0;
+        this.isMoving = false;
+        this.facingX = 0;
+        this.facingY = 1;
+        this.attackAnimationTimer = 0;
+        this.attackAnimationDuration = 0.22;
+        this.attackAnimationType = 'melee';
+        this.onDamage = null;
         this.isDying = false;
         this.deathTimer = 0;
         this.deathDuration = this.boss ? 0.85 : this.archetype === 'tank' ? 0.58 : 0.42;
@@ -129,6 +140,7 @@ export class Enemy {
             this.applyKnockback(source);
         }
         if (this.health === 0) this.beginDeath();
+        this.onDamage?.({ type, damageDealt, source });
         return damageDealt;
     }
 
@@ -156,6 +168,9 @@ export class Enemy {
     }
 
     update(dt, target, arena, blockers, spawnEffect) {
+        this.animationTime += dt;
+        this.attackAnimationTimer = Math.max(0, this.attackAnimationTimer - dt);
+        this.isMoving = false;
         if (!this.isAlive) return;
 
         this.attackTimer = Math.max(0, this.attackTimer - dt);
@@ -189,6 +204,10 @@ export class Enemy {
         const dx = (target.x + target.width / 2) - (this.x + this.width / 2);
         const dy = (target.y + target.height / 2) - (this.y + this.height / 2);
         const distance = Math.hypot(dx, dy);
+        if (distance > 0) {
+            this.facingX = dx / distance;
+            this.facingY = dy / distance;
+        }
         let movementDirection = 1;
         if (this.behavior.movement === 'keepDistance') {
             const minimumDistance = this.behavior.preferredDistance - this.behavior.distanceTolerance;
@@ -205,6 +224,7 @@ export class Enemy {
                 blockers,
             );
             arena.clamp(this);
+            this.isMoving = true;
         }
 
         if (this.archetype === 'ranger') {
@@ -224,6 +244,7 @@ export class Enemy {
                     color: this.behavior.projectileColor,
                     owner: this,
                 }));
+                this.beginAttackAnimation('ranged', 0.24);
                 this.attackTimer = this.attackCooldown;
             }
             return;
@@ -234,9 +255,16 @@ export class Enemy {
             ? this.boss.attackPattern.rangeBonus
             : 0;
         if (this.attackTimer <= 0 && target.canBeHit() && intersects(inflate(this, this.attackRange + chargeBonus), target)) {
-            target.takeDamage(this.damage);
+            this.beginAttackAnimation('melee', 0.24);
+            target.takeDamage(this.damage, 'melee', this);
             this.attackTimer = this.attackCooldown;
         }
+    }
+
+    beginAttackAnimation(type, duration) {
+        this.attackAnimationType = type;
+        this.attackAnimationDuration = duration;
+        this.attackAnimationTimer = duration;
     }
 
     resistedDuration(effect, duration) {
@@ -322,13 +350,15 @@ export class Enemy {
                 const nearestX = Math.max(target.x, Math.min(centerX, target.x + target.width));
                 const nearestY = Math.max(target.y, Math.min(centerY, target.y + target.height));
                 if (Math.hypot(centerX - nearestX, centerY - nearestY) <= pattern.radius && target.canBeHit()) {
-                    target.takeDamage(this.damage * pattern.damageMultiplier);
+                    this.beginAttackAnimation('pulse', 0.32);
+                    target.takeDamage(this.damage * pattern.damageMultiplier, 'area', this);
                 }
                 this.patternPhase = 'cooldown';
                 this.patternTimer = pattern.cooldown;
             } else {
                 this.patternPhase = 'active';
                 this.patternTimer = pattern.duration;
+                this.beginAttackAnimation(pattern.type, pattern.duration);
             }
         } else {
             this.patternPhase = 'cooldown';
@@ -339,13 +369,24 @@ export class Enemy {
     }
 
     render(ctx) {
-        const x = Math.round(this.x);
-        const y = Math.round(this.y);
         if (this.isDying) {
             this.renderDeath(ctx);
             this.renderDamageNumbers(ctx);
             return;
         }
+        const animationRate = this.archetype === 'runner' ? 17
+            : this.archetype === 'tank' ? 5
+                : this.boss ? 7 : 11;
+        const phase = this.animationTime * animationRate;
+        const bob = Math.round(Math.sin(phase) * (this.isMoving ? 1.25 : 0.35));
+        const hitStrength = this.hitFlashTimer / HIT_FLASH_DURATION;
+        const attackStrength = this.attackAnimationTimer > 0
+            ? Math.sin((1 - this.attackAnimationTimer / this.attackAnimationDuration) * Math.PI)
+            : 0;
+        const x = Math.round(this.x + (this.isMoving ? Math.sin(phase) * 0.6 : 0) + this.knockbackX / KNOCKBACK_SPEED * hitStrength * 1.5
+            + this.facingX * attackStrength * (this.archetype === 'tank' ? 1 : 2));
+        const y = Math.round(this.y + bob + this.knockbackY / KNOCKBACK_SPEED * hitStrength * 1.5
+            - attackStrength * (this.attackAnimationType === 'ranged' ? 0 : 1));
         if (this.boss && this.patternPhase === 'windup') {
             const pattern = this.boss.attackPattern;
             ctx.save();
@@ -414,6 +455,47 @@ export class Enemy {
             ctx.fillRect(x + Math.floor(this.width / 2) + eyeGap - 1, eyeY, 2, 2);
             ctx.fillStyle = '#31121b';
             ctx.fillRect(x + Math.floor(this.width / 2) - 2, y + Math.floor(this.height * 2 / 3), 4, 2);
+        }
+
+        if (this.isMoving) {
+            const step = Math.floor(phase / Math.PI) % 2;
+            ctx.fillStyle = '#1b1118';
+            ctx.fillRect(x + 2 + step * 2, y + this.height, 3, 2);
+            ctx.fillRect(x + this.width - 5 - step * 2, y + this.height, 3, 2);
+        }
+        if (this.attackAnimationTimer > 0) {
+            const centerX = x + this.width / 2;
+            const centerY = y + this.height / 2;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0.2, attackStrength);
+            if (this.attackAnimationType === 'ranged') {
+                ctx.fillStyle = '#ffe082';
+                ctx.fillRect(Math.round(centerX + this.facingX * 5), Math.round(centerY + this.facingY * 5), 3, 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(Math.round(centerX + this.facingX * 8), Math.round(centerY + this.facingY * 8), 2, 2);
+            } else if (this.attackAnimationType === 'pulse') {
+                ctx.fillStyle = this.accentColor ?? '#fff59d';
+                for (const direction of [-1, 1]) {
+                    const radius = Math.round(this.width / 2 + attackStrength * 8);
+                    ctx.fillRect(Math.round(centerX + direction * radius) - 1, Math.round(centerY) - 1, 3, 3);
+                    ctx.fillRect(Math.round(centerX) - 1, Math.round(centerY + direction * radius) - 1, 3, 3);
+                }
+            } else {
+                const accent = this.accentColor ?? '#fff59d';
+                const size = this.archetype === 'tank' || this.boss ? 3 : 2;
+                ctx.fillStyle = accent;
+                for (let index = 1; index <= 3; index++) {
+                    const distance = index * (3 + attackStrength * 2);
+                    const slashOffset = index - 2;
+                    ctx.fillRect(
+                        Math.round(centerX + this.facingX * distance - this.facingY * slashOffset * 2),
+                        Math.round(centerY + this.facingY * distance + this.facingX * slashOffset * 2),
+                        size,
+                        size,
+                    );
+                }
+            }
+            ctx.restore();
         }
 
         if (this.slowTimer > 0) {

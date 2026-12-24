@@ -20,6 +20,13 @@ export class Player {
         this.facing = { x: 0, y: 1 };
         this.invulnerabilityTimer = 0;
         this.movementLockTimer = 0; // set by moves like the dash that take over movement
+        this.animationTime = 0;
+        this.isMoving = false;
+        this.hitAnimationTimer = 0;
+        this.deathAnimationTimer = 0;
+        this.deathAnimationDuration = 0.52;
+        this.hitDirection = { x: 0, y: -1 };
+        this.onDamage = null;
     }
 
     get center() {
@@ -34,10 +41,22 @@ export class Player {
         return this.isAlive && this.invulnerabilityTimer <= 0;
     }
 
-    takeDamage(amount) {
+    takeDamage(amount, kind = 'melee', source) {
         if (!this.canBeHit()) return;
+        const previousHealth = this.health;
         this.health = Math.max(0, this.health - amount / this.resistance);
         this.invulnerabilityTimer = this.invulnerabilityDuration;
+        this.hitAnimationTimer = 0.18;
+        if (source) {
+            const sourceX = source.center?.x ?? source.x;
+            const sourceY = source.center?.y ?? source.y;
+            const dx = this.center.x - sourceX;
+            const dy = this.center.y - sourceY;
+            const length = Math.hypot(dx, dy) || 1;
+            this.hitDirection = { x: dx / length, y: dy / length };
+        }
+        if (previousHealth > 0 && this.health === 0) this.deathAnimationTimer = 0;
+        this.onDamage?.(kind);
     }
 
     heal(amount) {
@@ -63,8 +82,11 @@ export class Player {
     }
 
     update(dt, input, arena, blockers) {
+        this.animationTime += dt;
         this.invulnerabilityTimer = Math.max(0, this.invulnerabilityTimer - dt);
         this.movementLockTimer = Math.max(0, this.movementLockTimer - dt);
+        this.hitAnimationTimer = Math.max(0, this.hitAnimationTimer - dt);
+        this.isMoving = false;
 
         if (!this.isAlive || this.movementLockTimer > 0) return;
 
@@ -81,28 +103,79 @@ export class Player {
             dy *= Math.SQRT1_2;
         }
 
-        if (dx !== 0 || dy !== 0) this.facing = { x: dx, y: dy };
+        if (dx !== 0 || dy !== 0) {
+            this.facing = { x: dx, y: dy };
+            this.isMoving = true;
+        }
 
         moveWithCollision(this, dx * this.speed * dt, dy * this.speed * dt, blockers);
         arena.clamp(this);
     }
 
+    updateDeathAnimation(dt) {
+        if (!this.isAlive) {
+            this.deathAnimationTimer = Math.min(this.deathAnimationDuration, this.deathAnimationTimer + dt);
+        }
+    }
+
     // hatColor gives the mage a hat in the active element's color.
     render(ctx, hatColor, weaponVisual) {
-        const blinkHidden = this.invulnerabilityTimer > 0
+        const blinkHidden = this.isAlive && this.invulnerabilityTimer > 0
             && Math.floor(this.invulnerabilityTimer / BLINK_INTERVAL) % 2 === 0;
-
-        const drawWeapon = () => renderWeapon(ctx, this, weaponVisual);
+        const attack = weaponVisual?.attack;
+        const attackPulse = attack ? Math.sin(attack.progress * Math.PI) : 0;
+        const bobPhase = this.isMoving ? this.animationTime * 15 : this.animationTime * 3;
+        let offsetX = this.isMoving ? 0 : Math.round(Math.sin(bobPhase) * 0.45);
+        let offsetY = Math.round(Math.sin(bobPhase) * (this.isMoving ? 1 : 0.5));
+        let scaleX = 1;
+        let scaleY = 1;
+        if (this.isAlive && this.hitAnimationTimer > 0) {
+            const hitStrength = this.hitAnimationTimer / 0.18;
+            offsetX += Math.round(this.hitDirection.x * hitStrength * 2);
+            offsetY += Math.round(this.hitDirection.y * hitStrength);
+            scaleX = 1.08;
+            scaleY = 0.9;
+        } else if (this.isAlive && attack) {
+            const stylePower = weaponVisual.playstyle === 'Berserker' ? 1.3
+                : weaponVisual.playstyle === 'Paladin' ? 0.75 : 1;
+            const direction = weaponVisual.direction ?? this.facing;
+            offsetX += Math.round(direction.x * attackPulse * stylePower);
+            offsetY += Math.round(direction.y * attackPulse * stylePower);
+            if (attack.slot === 'q') {
+                scaleX = 1.08;
+                scaleY = 0.92;
+            } else if (attack.slot === 'm2' || attack.slot === 'r' || attack.slot === 'f') {
+                scaleX = 0.94;
+                scaleY = 1.06;
+            } else if (attack.slot === 'e') {
+                scaleX = 1 + attackPulse * 0.06;
+                scaleY = 1 + attackPulse * 0.06;
+            }
+        } else if (!this.isAlive) {
+            const progress = Math.min(1, this.deathAnimationTimer / this.deathAnimationDuration);
+            scaleX = 1 - progress * 0.35;
+            scaleY = 1 - progress * 0.72;
+            offsetY += Math.round(progress * 3);
+        }
+        const visualState = weaponVisual
+            ? { ...weaponVisual, playerOffset: { x: offsetX, y: offsetY } }
+            : null;
+        const drawWeapon = () => renderWeapon(ctx, this, visualState);
         if (blinkHidden) {
             drawWeapon();
             return;
         }
-        const weaponBehind = weaponVisual?.direction?.y < -0.35;
+        const weaponBehind = visualState?.direction?.y < -0.35;
         if (weaponBehind) drawWeapon();
 
         const x = Math.round(this.x);
         const y = Math.round(this.y);
+        const centerX = x + this.width / 2;
+        const centerY = y + this.height / 2;
         ctx.save();
+        ctx.translate(centerX + offsetX, centerY + offsetY);
+        ctx.scale(scaleX, scaleY);
+        ctx.translate(-centerX, -centerY);
         ctx.fillStyle = '#102335';
         ctx.fillRect(x - 1, y + 1, this.width + 2, this.height + 2);
         ctx.fillStyle = '#183d58';
@@ -114,6 +187,18 @@ export class Player {
         ctx.fillRect(x + 2, y + 2, this.width - 4, 2);
         ctx.fillStyle = '#0c2437';
         ctx.fillRect(x + 2, y + this.height - 3, this.width - 4, 2);
+        if (this.isMoving) {
+            const step = Math.floor(this.animationTime * 15) % 2;
+            ctx.fillStyle = '#0c2437';
+            ctx.fillRect(x + 2 + step * 2, y + this.height - 1, 3, 2);
+            ctx.fillRect(x + this.width - 5 - step * 2, y + this.height - 1, 3, 2);
+        } else {
+            const blinkFrame = Math.sin(this.animationTime * 2.1) > 0.985;
+            if (blinkFrame) {
+                ctx.fillStyle = this.appearance.body;
+                ctx.fillRect(x + Math.floor(this.width / 2) - 1, y + 3, 2, 2);
+            }
+        }
 
         if (this.appearance.style === 'berserker') {
             ctx.fillStyle = this.appearance.trim;

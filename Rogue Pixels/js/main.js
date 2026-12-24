@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { AudioSystem } from './engine/audio.js';
 import { Display } from './engine/display.js';
 import { GameLoop } from './engine/gameLoop.js';
 import { Input } from './engine/input.js';
@@ -10,17 +11,20 @@ import { UpgradeScreen } from './ui/upgradeScreen.js';
 
 const display = new Display(document.getElementById('game-canvas'), CONFIG.pixelScale);
 const input = new Input();
+const audio = new AudioSystem();
 const hud = new Hud(
     document.getElementById('hud'),
     document.getElementById('abilities'),
     CONFIG.controls.switchElement.label,
 );
-const upgradeScreen = new UpgradeScreen(document.getElementById('upgrade-overlay'));
+const upgradeScreen = new UpgradeScreen(document.getElementById('upgrade-overlay'), audio);
 let game = null; // one Game per run; null while the menu is open
 let lastRun = null;
 let endScreenShown = false;
 
 function startRun({ weapon, playstyle }) {
+    audio.unlock();
+    audio.playRunStart();
     lastRun = { weapon, playstyle };
     endScreenShown = false;
     game = new Game({
@@ -30,6 +34,7 @@ function startRun({ weapon, playstyle }) {
         input,
         hud,
         upgradeScreen,
+        audio,
     });
     endScreen.hide();
     menu.hide();
@@ -72,6 +77,32 @@ class EndScreen {
 const menu = new Menu(document.getElementById('menu'), CONFIG, startRun);
 const endScreen = new EndScreen(document.getElementById('endscreen'), () => startRun(lastRun), returnToMenu);
 
+document.addEventListener('pointerover', (event) => {
+    const button = event.target.closest?.('button');
+    if (button && !button.contains(event.relatedTarget)) audio.playUiHover();
+});
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button');
+    if (button && button.id !== 'start-run' && !button.classList.contains('upgrade-card')) {
+        audio.playUiSelect();
+    }
+});
+
+document.getElementById('master-volume').addEventListener('input', (event) => {
+    audio.unlock();
+    audio.setMasterVolume(Number(event.currentTarget.value) / 100);
+});
+document.getElementById('sfx-volume').addEventListener('input', (event) => {
+    audio.unlock();
+    audio.setSfxVolume(Number(event.currentTarget.value) / 100);
+});
+document.getElementById('mute-sfx').addEventListener('click', (event) => {
+    audio.unlock();
+    const muted = audio.toggleMuted();
+    event.currentTarget.setAttribute('aria-pressed', String(muted));
+    event.currentTarget.textContent = muted ? 'Unmute SFX' : 'Mute SFX';
+});
+
 const loop = new GameLoop({
     update: (dt) => {
         // Escape doesn't leave mid-pick, so a run can't be abandoned while its upgrade offer is open.
@@ -80,6 +111,7 @@ const loop = new GameLoop({
         if (game) {
             game.update(dt);
             if (game.isGameOver && !endScreenShown) {
+                audio.playGameOver(game.isWorldComplete);
                 endScreen.show(game);
                 endScreenShown = true;
             }

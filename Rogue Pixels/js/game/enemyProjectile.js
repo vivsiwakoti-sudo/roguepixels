@@ -43,7 +43,7 @@ export class EnemyProjectile {
                 height: PROJECTILE_SIZE,
             };
             if (intersects(projectileBox, player)) {
-                if (player.canBeHit()) player.takeDamage(this.damage);
+                if (player.canBeHit()) player.takeDamage(this.damage, 'ranged', this.owner);
                 this.done = true;
             }
         }

@@ -24,7 +24,7 @@ export function createStage(config, world, stage, rng = Math.random) {
 
         const center = findSpawnCenter(arena, definition, taken, rng, config.stages.minSpawnDistance);
         taken.push(center);
-        return createAtCenter(definition, center, config, scaling);
+        return createAtCenter(type, definition, center, config, scaling);
     });
 
     return { arena, enemies };
@@ -53,13 +53,14 @@ function getStageEnemyTypes(world, stage, rng) {
     });
 }
 
-function createAtCenter(definition, center, config, scaling) {
+function createAtCenter(typeId, definition, center, config, scaling) {
     return createEnemy(
         definition,
         config.player,
         center.x - definition.width / 2,
         center.y - definition.height / 2,
         scaling,
+        typeId,
     );
 }
 

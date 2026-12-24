@@ -1,6 +1,12 @@
 import { BEHAVIORS } from './behaviors.js';
 import { scaleAttack } from './scaling.js';
 
+function visualDuration(attack) {
+    if (attack.behavior === 'spin') return (attack.hits - 1) * attack.interval + 0.15;
+    if (attack.behavior === 'guard' || attack.behavior === 'rain') return 0.36;
+    return attack.duration ?? 0.18;
+}
+
 // Moveset slot keys. Each moveset must define all six in config.js.
 export const SLOTS = ['m1', 'm2', 'q', 'e', 'r', 'f'];
 const TRIGGERS = ['hold', 'press', 'charge'];
@@ -10,8 +16,10 @@ const TRIGGERS = ['hold', 'press', 'charge'];
 // Trigger types: 'hold' fires while the key is held, 'press' fires once per press,
 // and 'charge' fires on release, scaled by how long it was held.
 export class Weapon {
-    constructor(definition, weaponSlots) {
+    constructor(definition, weaponSlots, audio = null, playstyle = 'Balanced') {
         this.name = definition.name;
+        this.audio = audio;
+        this.playstyle = playstyle;
 
         const createSlot = (moveset, key) => {
             const attack = moveset[key];
@@ -58,6 +66,7 @@ export class Weapon {
         const chargingAttack = this.charging?.slot.attack;
         return {
             name: this.name,
+            playstyle: this.playstyle,
             isCharging: Boolean(this.charging),
             chargeProgress: chargingAttack
                 ? Math.min(this.charging.time / chargingAttack.maxCharge, 1)
@@ -67,6 +76,10 @@ export class Weapon {
                     slot: attack.slot,
                     charge: attack.charge,
                     progress: Math.min(attack.age / attack.duration, 1),
+                    behavior: attack.behavior,
+                    attackName: attack.name,
+                    delay: attack.delay,
+                    duration: attack.actionDuration,
                 }
                 : null,
         };
@@ -102,6 +115,10 @@ export class Weapon {
             slot.cooldownRemaining = Math.max(0, slot.cooldownRemaining - dt);
         }
         if (this.charging) this.charging.time += dt;
+        this.updateVisuals(dt);
+    }
+
+    updateVisuals(dt) {
         if (this.visualAttack) {
             this.visualAttack.age += dt;
             if (this.visualAttack.age >= this.visualAttack.duration) this.visualAttack = null;
@@ -138,12 +155,40 @@ export class Weapon {
 
     fire(slot, ctx, charge = 0) {
         slot.cooldownRemaining = slot.attack.cooldown;
+        const actionDuration = visualDuration(slot.attack);
         this.visualAttack = {
             slot: slot.key,
             charge,
             age: 0,
-            duration: Math.max(0.16, (slot.attack.delay ?? 0) + (slot.attack.duration ?? 0.18)),
+            delay: slot.attack.delay ?? 0,
+            actionDuration,
+            duration: Math.max(0.16, (slot.attack.delay ?? 0) + actionDuration),
+            behavior: slot.attack.behavior,
+            name: slot.attack.name,
         };
-        return BEHAVIORS[slot.attack.behavior](slot.attack, { ...ctx, charge });
+        const effects = BEHAVIORS[slot.attack.behavior](slot.attack, { ...ctx, charge });
+        for (const effect of effects) {
+            if (typeof effect.onHit !== 'function') continue;
+            const onHit = effect.onHit;
+            effect.onHit = (enemy, damageDealt) => {
+                const previousStatuses = {
+                    burn: enemy.burnTimer,
+                    freeze: enemy.freezeTimer,
+                    poison: enemy.poisonTimer,
+                    slow: enemy.slowTimer,
+                    stun: enemy.stunTimer,
+                };
+                onHit(enemy, damageDealt);
+                if (damageDealt <= 0) return;
+                this.audio?.playImpact(this.name === 'Sword' ? 'melee' : 'ranged');
+                if (enemy.burnTimer > previousStatuses.burn) this.audio?.playStatus('burn');
+                if (enemy.freezeTimer > previousStatuses.freeze) this.audio?.playStatus('freeze');
+                if (enemy.poisonTimer > previousStatuses.poison) this.audio?.playStatus('poison');
+                if (enemy.slowTimer > previousStatuses.slow) this.audio?.playStatus('slow');
+                if (enemy.stunTimer > previousStatuses.stun) this.audio?.playStatus('stun');
+            };
+        }
+        this.audio?.playWeapon(this.name, slot.key, charge, slot.attack.behavior);
+        return effects;
     }
 }

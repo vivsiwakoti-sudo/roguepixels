@@ -146,6 +146,59 @@ body {
     pointer-events: none;
 }
 
+#audio-settings {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 30;
+    border: 2px solid #718084;
+    background: rgba(16, 24, 32, 0.92);
+    color: #fff;
+    font: 11px monospace;
+}
+
+#audio-settings summary {
+    padding: 7px 10px;
+    cursor: pointer;
+    list-style: none;
+}
+
+#audio-settings summary::-webkit-details-marker {
+    display: none;
+}
+
+.audio-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px 8px;
+}
+
+.audio-controls label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.audio-controls input {
+    width: 76px;
+    accent-color: #4fc3f7;
+}
+
+#mute-sfx {
+    padding: 4px 6px;
+    border: 1px solid #fff;
+    background: #1b1b1b;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+#mute-sfx[aria-pressed="true"] {
+    border-color: #ff7043;
+    color: #ffab91;
+}
+
 .hud-label {
     font-weight: bold;
 }

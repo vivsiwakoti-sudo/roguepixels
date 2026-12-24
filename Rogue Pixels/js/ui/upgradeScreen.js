@@ -1,8 +1,9 @@
 // Pixel-art overlay that offers a few upgrades. Pick a card with 1-4 (or the numpad) or by clicking it.
 // Cards are built with createElement and textContent, like the menu and HUD.
 export class UpgradeScreen {
-    constructor(root) {
+    constructor(root, audio = null) {
         this.root = root;
+        this.audio = audio;
         this.cardsRoot = root.querySelector('.upgrade-cards');
         this.choices = [];
         this.onPick = null;
@@ -40,6 +41,7 @@ export class UpgradeScreen {
     pick(index) {
         const choice = this.choices[index];
         if (!choice) return; // a click can arrive after the screen has already closed
+        this.audio?.playUpgradeSelect();
         const onPick = this.onPick;
         this.hide();
         onPick(choice.id);

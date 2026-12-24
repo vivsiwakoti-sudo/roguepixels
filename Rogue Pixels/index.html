@@ -32,6 +32,21 @@
         <div class="hud-text"></div>
     </div>
 
+    <details id="audio-settings">
+        <summary>Audio</summary>
+        <div class="audio-controls">
+            <label>
+                <span>Master</span>
+                <input id="master-volume" type="range" min="0" max="100" value="70">
+            </label>
+            <label>
+                <span>SFX</span>
+                <input id="sfx-volume" type="range" min="0" max="100" value="65">
+            </label>
+            <button id="mute-sfx" type="button" aria-pressed="false">Mute SFX</button>
+        </div>
+    </details>
+
     <div id="abilities" hidden>
         <div class="weapon-name"></div>
         <div class="ability-bar"></div>
