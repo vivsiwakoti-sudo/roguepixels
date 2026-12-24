@@ -6,6 +6,7 @@ export class Hud {
         this.fill = root.querySelector('.hud-bar-fill');
         this.text = root.querySelector('.hud-text');
         this.stageText = root.querySelector('.hud-stage');
+        this.enemiesText = root.querySelector('.hud-enemies');
 
         this.weaponName = abilitiesRoot.querySelector('.weapon-name');
         this.abilityBar = abilitiesRoot.querySelector('.ability-bar');
@@ -23,8 +24,12 @@ export class Hud {
         this.abilitiesRoot.hidden = true;
     }
 
-    setStage(stage) {
-        this.stageText.textContent = `Stage ${stage}`;
+    setStage(worldName, stage) {
+        this.stageText.textContent = `${worldName} - Stage ${stage}`;
+    }
+
+    setRemainingEnemies(count) {
+        this.enemiesText.textContent = `Enemies remaining: ${count}`;
     }
 
     update(player, weapon) {

@@ -50,13 +50,17 @@ function returnToMenu() {
 class EndScreen {
     constructor(root, onRetry, onMenu) {
         this.root = root;
+        this.title = root.querySelector('.endscreen-title');
         this.summary = root.querySelector('.endscreen-summary');
         root.querySelector('.endscreen-retry').addEventListener('click', onRetry);
         root.querySelector('.endscreen-menu').addEventListener('click', onMenu);
     }
 
-    show(stage) {
-        this.summary.textContent = `You reached wave ${stage}.`;
+    show(game) {
+        this.title.textContent = game.isWorldComplete ? 'World cleared' : 'Run over';
+        this.summary.textContent = game.isWorldComplete
+            ? `${game.world.name} complete.`
+            : `You reached ${game.world.name}, Stage ${game.stage}.`;
         this.root.hidden = false;
     }
 
@@ -76,7 +80,7 @@ const loop = new GameLoop({
         if (game) {
             game.update(dt);
             if (game.isGameOver && !endScreenShown) {
-                endScreen.show(game.stage + 1);
+                endScreen.show(game);
                 endScreenShown = true;
             }
         } else {

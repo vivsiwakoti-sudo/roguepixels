@@ -6,8 +6,10 @@ import { Weapon } from './weapons/weapon.js';
 import { computeModifiers, pickUpgradeChoices } from './upgrades/upgrades.js';
 
 export class Game {
-    constructor({ config, loadout, display, input, hud, upgradeScreen }) {
+    constructor({ config, loadout, display, input, hud, upgradeScreen, worldId = 1 }) {
         this.config = config;
+        this.world = config.worlds.find((world) => world.id === worldId);
+        if (!this.world) throw new Error(`Unknown world "${worldId}"`);
         this.loadout = loadout;
         this.display = display;
         this.input = input;
@@ -22,13 +24,16 @@ export class Game {
         this.ownedUpgrades = []; // ids, in pick order. Lives as long as this Game, so it resets on death and new runs.
         this.isChoosingUpgrade = false;
         this.isGameOver = false;
+        this.isWorldComplete = false;
+        this.transitionTimer = 0;
+        this.pendingStage = null;
 
         this.loadStage(0);
-        this.openUpgradeOffers(config.upgradeSchedule.startingUpgrades, () => {});
+        this.openUpgradeOffers(config.upgradeSchedule.startingUpgrades, () => this.beginStageTransition(1));
     }
 
     loadStage(stage) {
-        const { arena, enemies } = createStage(this.config, stage);
+        const { arena, enemies } = createStage(this.config, this.world, stage);
         this.stage = stage;
         this.arena = arena;
         this.enemies = enemies;
@@ -37,16 +42,31 @@ export class Game {
         this.player.x = (arena.width - this.player.width) / 2;
         this.player.y = (arena.height - this.player.height) / 2;
         this.camera.follow(this.player, this.display.width, this.display.height, this.arena);
-        this.hud.setStage(stage);
+        this.hud.setStage(this.world.name, stage);
+        this.hud.setRemainingEnemies(enemies.length);
     }
 
     completeStage() {
-        const next = this.stage + 1;
-        if (!this.config.upgradeSchedule.afterStages.includes(this.stage)) {
-            this.loadStage(next);
+        if (this.stage >= this.world.stageCount) {
+            this.isWorldComplete = true;
+            this.isGameOver = true;
             return;
         }
-        this.openUpgradeOffers(1, () => this.loadStage(next));
+        const next = this.stage + 1;
+        if (!this.config.upgradeSchedule.afterStages.includes(this.stage)) {
+            this.beginStageTransition(next);
+            return;
+        }
+        this.openUpgradeOffers(1, () => this.beginStageTransition(next));
+    }
+
+    beginStageTransition(stage) {
+        this.pendingStage = stage;
+        this.transitionTimer = this.config.stages.transitionDuration;
+        if (this.transitionTimer <= 0) {
+            this.pendingStage = null;
+            this.loadStage(stage);
+        }
     }
 
     // Shows one upgrade card set per offer, one after another. onDone runs once every offer is resolved or skipped.
@@ -83,6 +103,17 @@ export class Game {
     update(dt) {
         if (this.isGameOver) return;
 
+        if (this.transitionTimer > 0) {
+            this.transitionTimer = Math.max(0, this.transitionTimer - dt);
+            if (this.transitionTimer === 0) {
+                const nextStage = this.pendingStage;
+                this.pendingStage = null;
+                this.loadStage(nextStage);
+            }
+            this.input.flush();
+            return;
+        }
+
         if (this.isChoosingUpgrade) {
             this.upgradeScreen.update(this.input);
             this.input.flush();
@@ -99,6 +130,7 @@ export class Game {
         this.updateEffects(dt);
 
         this.enemies = this.enemies.filter((enemy) => enemy.isAlive);
+        this.hud.setRemainingEnemies(this.enemies.length);
 
         if (this.player.isAlive) {
             for (const enemy of this.enemies) {
@@ -111,7 +143,7 @@ export class Game {
         this.input.flush();
 
         if (this.player.isAlive && this.enemies.length === 0) this.completeStage();
-        this.isGameOver = !this.player.isAlive;
+        this.isGameOver = this.isWorldComplete || !this.player.isAlive;
     }
 
     // Aim comes from the mouse in world space. Without a mouse yet, attacks use the facing direction.
@@ -155,6 +187,16 @@ export class Game {
         for (const enemy of this.enemies) enemy.render(ctx);
         this.player.render(ctx, this.weapon.element.color);
         ctx.restore();
+
+        if (this.transitionTimer > 0) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${this.world.name} - Stage ${this.pendingStage}`, width / 2, height / 2);
+        }
     }
 }
 

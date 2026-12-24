@@ -29,18 +29,24 @@ export function resolveLoadout(config, weaponId, playstyleId) {
     };
 
     const overrides = playstyle.abilities?.[weaponId] ?? {};
-    const resolveMoveset = (base) => Object.fromEntries(SLOTS.map((slot) => [
+    const resolveMoveset = (base, changes) => Object.fromEntries(SLOTS.map((slot) => [
         slot,
-        resolveAttack(base[slot], overrides[slot], slot, multiplier, playstyle.cooldownMultiplier ?? 1),
+        resolveAttack(base[slot], changes[slot], slot, multiplier, playstyle.cooldownMultiplier ?? 1),
     ]));
-    const attacks = weapon.elements
+    const resolveElement = ({ name, color, imbue, spells }) => ({
+        name,
+        color,
+        moveset: resolveMoveset(
+            { ...spells, m1: weapon.moveset.m1 },
+            { ...overrides, m1: { ...overrides.m1, color, ...imbue } },
+        ),
+    });
+    const attacks = playstyle.elements
         ? {
-            elements: Object.fromEntries(Object.entries(weapon.elements).map(([id, element]) => [
-                id,
-                { ...element, moveset: resolveMoveset(element.moveset) },
-            ])),
+            elements: Object.fromEntries(Object.entries(playstyle.elements)
+                .map(([id, element]) => [id, resolveElement(element)])),
         }
-        : { moveset: resolveMoveset(weapon.moveset) };
+        : { moveset: resolveMoveset(weapon.moveset, overrides) };
 
     return { player, weapon: { name: weapon.name, ...attacks }, playstyle: { name: playstyle.name } };
 }

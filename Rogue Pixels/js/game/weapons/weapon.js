@@ -6,14 +6,13 @@ export const SLOTS = ['m1', 'm2', 'q', 'e', 'r', 'f'];
 const TRIGGERS = ['hold', 'press', 'charge'];
 
 // Turns one weapon's moveset config into six attack slots with live cooldown state.
-// Weapons with elements get six slots per element, and only the active element's slots can be used.
+// A loadout with elements gets six slots per element, and only the active element's slots can be used.
 // Trigger types: 'hold' fires while the key is held, 'press' fires once per press,
 // and 'charge' fires on release, scaled by how long it was held.
 export class Weapon {
     constructor(definition, weaponSlots) {
         this.name = definition.name;
 
-        const sharedSlots = new Map(); // slot key -> the one slot every element reuses
         const createSlot = (moveset, key) => {
             const attack = moveset[key];
             if (!attack) throw new Error(`${definition.name} is missing the "${key}" attack in config.js`);
@@ -23,9 +22,7 @@ export class Weapon {
             if (!TRIGGERS.includes(attack.trigger)) {
                 throw new Error(`Unknown trigger "${attack.trigger}" for ${definition.name} ${key}`);
             }
-            if (attack.sharedCooldown && sharedSlots.has(key)) return sharedSlots.get(key);
-
-            const slot = {
+            return {
                 key,
                 label: weaponSlots[key].label,
                 code: weaponSlots[key].code,
@@ -33,8 +30,6 @@ export class Weapon {
                 attack,
                 cooldownRemaining: 0,
             };
-            if (attack.sharedCooldown) sharedSlots.set(key, slot);
-            return slot;
         };
 
         const elements = definition.elements ? Object.values(definition.elements) : [{ moveset: definition.moveset }];
@@ -43,7 +38,7 @@ export class Weapon {
             color,
             slots: SLOTS.map((key) => createSlot(moveset, key)),
         }));
-        this.allSlots = [...new Set(this.elements.flatMap((element) => element.slots))];
+        this.allSlots = this.elements.flatMap((element) => element.slots);
         this.elementIndex = 0;
         this.charging = null; // { slot, time } while a charge attack is held
     }
@@ -60,7 +55,10 @@ export class Weapon {
     switchElement() {
         if (this.elements.length < 2) return;
         this.cancelCharge();
+        // The basic attack is the weapon's own in every element, so switching must not reset its cooldown.
+        const basicCooldown = this.slots[0].cooldownRemaining;
         this.elementIndex = (this.elementIndex + 1) % this.elements.length;
+        this.slots[0].cooldownRemaining = basicCooldown;
     }
 
     // modifiers: stat -> multiplier from upgrades (see js/game/upgrades/upgrades.js).

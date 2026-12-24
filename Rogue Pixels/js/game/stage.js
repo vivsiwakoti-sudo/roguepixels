@@ -3,9 +3,12 @@ import { createEnemy } from './enemy.js';
 
 const PLACEMENT_ATTEMPTS = 50;
 
-// Builds one stage's world: a fresh arena with enemies at random spots. The player starts at the arena center.
-// Enemies get linearly stronger each stage, and stage 0 uses base stats.
-export function createStage(config, stage, rng = Math.random) {
+// Builds one stage in a configured world. Stage 0 is the pre-game selection screen.
+export function createStage(config, world, stage, rng = Math.random) {
+    if (!Number.isInteger(stage) || stage < 0 || stage > world.stageCount) {
+        throw new Error(`Stage must be between 0 and ${world.stageCount}`);
+    }
+
     const arena = new Arena(config.arena);
     const scaling = {
         health: 1 + config.stages.enemyHealthPerStage * stage,
@@ -14,24 +17,40 @@ export function createStage(config, stage, rng = Math.random) {
 
     const playerCenter = { x: arena.width / 2, y: arena.height / 2 };
     const taken = [playerCenter];
-    const enemies = config.stageEnemies.map((type) => {
+    const enemyTypes = getStageEnemyTypes(world, stage, rng);
+    const enemies = enemyTypes.map((type) => {
         const definition = config.enemyTypes[type];
-        if (!definition) throw new Error(`Unknown enemy type "${type}" in config.stageEnemies`);
+        if (!definition) throw new Error(`Unknown enemy type "${type}" in world "${world.name}"`);
 
         const center = findSpawnCenter(arena, definition, taken, rng, config.stages.minSpawnDistance);
         taken.push(center);
         return createAtCenter(definition, center, config, scaling);
     });
 
-    if (rng() < config.stages.strongEnemyChance) {
-        const definition = config.enemyTypes.strong;
-        if (!definition) throw new Error('Missing enemy type "strong" in config.enemyTypes');
+    return { arena, enemies };
+}
 
-        const center = findSpawnCenter(arena, definition, taken, rng, config.stages.minSpawnDistance);
-        enemies.push(createAtCenter(definition, center, config, scaling));
+function getStageEnemyTypes(world, stage, rng) {
+    if (stage === 0) return [];
+
+    const bossStage = world.bossStages?.[stage];
+    if (bossStage) {
+        if (!Number.isInteger(bossStage.supportingEnemyCount) || bossStage.supportingEnemyCount < 0) {
+            throw new Error(`Invalid supportingEnemyCount for stage ${stage} in world "${world.name}"`);
+        }
+        return [
+            bossStage.enemyType,
+            ...Array(bossStage.supportingEnemyCount).fill(bossStage.supportingEnemyType),
+        ];
     }
 
-    return { arena, enemies };
+    if (!Array.isArray(world.normalEnemyTypes) || world.normalEnemyTypes.length === 0) {
+        throw new Error(`World "${world.name}" must define at least one normal enemy type`);
+    }
+    return Array.from({ length: stage }, () => {
+        const index = Math.min(world.normalEnemyTypes.length - 1, Math.floor(rng() * world.normalEnemyTypes.length));
+        return world.normalEnemyTypes[index];
+    });
 }
 
 function createAtCenter(definition, center, config, scaling) {

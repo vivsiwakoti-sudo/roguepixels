@@ -118,6 +118,10 @@ export class Player {
             ctx.fillStyle = this.appearance.trim;
             ctx.fillRect(x + Math.floor(this.width / 2) - 1, y + 4, 2, 5);
             ctx.fillRect(x + Math.floor(this.width / 2) - 3, y + 5, 6, 2);
+        } else if (this.appearance.style === 'mage') {
+            ctx.fillStyle = this.appearance.trim;
+            ctx.fillRect(x + 1, y + this.height - 5, this.width - 2, 1);
+            ctx.fillRect(x + Math.floor(this.width / 2) - 1, y + this.height - 6, 2, 3);
         } else {
             ctx.fillStyle = this.appearance.trim;
             ctx.fillRect(x + 2, y + 5, this.width - 4, 1);

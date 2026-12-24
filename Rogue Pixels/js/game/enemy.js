@@ -4,6 +4,8 @@ const HEALTH_BAR_HEIGHT = 2;
 const HEALTH_BAR_OFFSET = 4; // gap between the enemy's top edge and its health bar
 const HEALTH_BAR_BACKGROUND = '#1b1b1b';
 const HEALTH_BAR_FILL = '#66bb6a';
+const BOSS_HEALTH_BAR_HEIGHT = 4;
+const BOSS_HEALTH_BAR_WIDTH = 72;
 
 // Uses the player's base stats (not live values) so upgrades later don't silently rebalance enemies.
 export function deriveEnemyStats(definition, playerBase) {
@@ -29,11 +31,12 @@ export function createEnemy(definition, playerBase, x, y, scaling = { health: 1,
         speed: stats.speed,
         maxHealth: stats.maxHealth * scaling.health,
         damage: stats.damage * scaling.damage,
+        boss: definition.boss,
     });
 }
 
 export class Enemy {
-    constructor({ x, y, width, height, color, accentColor, maxHealth, speed, damage, attackRange, attackCooldown }) {
+    constructor({ x, y, width, height, color, accentColor, maxHealth, speed, damage, attackRange, attackCooldown, boss }) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -47,6 +50,9 @@ export class Enemy {
         this.damage = damage;
         this.attackRange = attackRange;
         this.attackCooldown = attackCooldown;
+        this.boss = boss ?? null;
+        this.patternPhase = 'cooldown';
+        this.patternTimer = this.boss?.attackPattern.cooldown ?? 0;
 
         this.attackTimer = 0;
 
@@ -89,25 +95,76 @@ export class Enemy {
         this.stunTimer = Math.max(0, this.stunTimer - dt);
         if (stunned || !this.isAlive) return;
 
+        const speedMultiplier = this.updateBossPattern(dt, target);
         const dx = (target.x + target.width / 2) - (this.x + this.width / 2);
         const dy = (target.y + target.height / 2) - (this.y + this.height / 2);
         const distance = Math.hypot(dx, dy);
         if (distance > 0) {
-            const step = speed * dt;
+            const step = speed * speedMultiplier * dt;
             moveWithCollision(this, (dx / distance) * step, (dy / distance) * step, blockers);
             arena.clamp(this);
         }
 
         // Only attack when the player can be hit, so the attack isn't wasted during invulnerability.
-        if (this.attackTimer <= 0 && target.canBeHit() && intersects(inflate(this, this.attackRange), target)) {
+        const chargeBonus = this.boss?.attackPattern.type === 'charge' && this.patternPhase === 'active'
+            ? this.boss.attackPattern.rangeBonus
+            : 0;
+        if (this.attackTimer <= 0 && target.canBeHit() && intersects(inflate(this, this.attackRange + chargeBonus), target)) {
             target.takeDamage(this.damage);
             this.attackTimer = this.attackCooldown;
         }
     }
 
+    updateBossPattern(dt, target) {
+        if (!this.boss) return 1;
+
+        const pattern = this.boss.attackPattern;
+        this.patternTimer -= dt;
+        if (this.patternTimer > 0) return this.patternPhase === 'active' ? pattern.speedMultiplier : 1;
+
+        if (this.patternPhase === 'cooldown') {
+            this.patternPhase = 'windup';
+            this.patternTimer = pattern.windup;
+        } else if (this.patternPhase === 'windup') {
+            if (pattern.type === 'pulse') {
+                const centerX = this.x + this.width / 2;
+                const centerY = this.y + this.height / 2;
+                const nearestX = Math.max(target.x, Math.min(centerX, target.x + target.width));
+                const nearestY = Math.max(target.y, Math.min(centerY, target.y + target.height));
+                if (Math.hypot(centerX - nearestX, centerY - nearestY) <= pattern.radius && target.canBeHit()) {
+                    target.takeDamage(this.damage * pattern.damageMultiplier);
+                }
+                this.patternPhase = 'cooldown';
+                this.patternTimer = pattern.cooldown;
+            } else {
+                this.patternPhase = 'active';
+                this.patternTimer = pattern.duration;
+            }
+        } else {
+            this.patternPhase = 'cooldown';
+            this.patternTimer = pattern.cooldown;
+        }
+
+        return this.patternPhase === 'active' ? pattern.speedMultiplier : 1;
+    }
+
     render(ctx) {
         const x = Math.round(this.x);
         const y = Math.round(this.y);
+        if (this.boss && this.patternPhase === 'windup') {
+            const pattern = this.boss.attackPattern;
+            ctx.save();
+            ctx.strokeStyle = '#fff59d';
+            ctx.lineWidth = 2;
+            if (pattern.type === 'pulse') {
+                ctx.beginPath();
+                ctx.arc(x + this.width / 2, y + this.height / 2, pattern.radius, 0, Math.PI * 2);
+                ctx.stroke();
+            } else {
+                ctx.strokeRect(x - 4, y - 4, this.width + 8, this.height + 8);
+            }
+            ctx.restore();
+        }
         ctx.fillStyle = '#1b1118';
         ctx.fillRect(x - 1, y - 1, this.width + 2, this.height + 2);
         if (this.accentColor) {
@@ -144,11 +201,15 @@ export class Enemy {
             }
         }
 
-        const barY = y - HEALTH_BAR_OFFSET;
+        const isBoss = this.boss !== null;
+        const barWidth = isBoss ? Math.max(this.width, BOSS_HEALTH_BAR_WIDTH) : this.width;
+        const barHeight = isBoss ? BOSS_HEALTH_BAR_HEIGHT : HEALTH_BAR_HEIGHT;
+        const barX = x + Math.floor((this.width - barWidth) / 2);
+        const barY = y - (isBoss ? HEALTH_BAR_OFFSET + 4 : HEALTH_BAR_OFFSET);
         const ratio = Math.max(0, this.health / this.maxHealth);
         ctx.fillStyle = HEALTH_BAR_BACKGROUND;
-        ctx.fillRect(x, barY, this.width, HEALTH_BAR_HEIGHT);
+        ctx.fillRect(barX, barY, barWidth, barHeight);
         ctx.fillStyle = HEALTH_BAR_FILL;
-        ctx.fillRect(x, barY, Math.round(this.width * ratio), HEALTH_BAR_HEIGHT);
+        ctx.fillRect(barX, barY, Math.round(barWidth * ratio), barHeight);
     }
 }
