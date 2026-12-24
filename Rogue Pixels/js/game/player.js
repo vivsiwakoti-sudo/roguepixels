@@ -1,4 +1,5 @@
 import { moveWithCollision } from '../engine/collision.js';
+import { renderWeapon } from './weapons/weaponVisuals.js';
 
 const BLINK_INTERVAL = 0.1; // seconds per on/off blink while invulnerable
 
@@ -87,11 +88,17 @@ export class Player {
     }
 
     // hatColor gives the mage a hat in the active element's color.
-    render(ctx, hatColor) {
+    render(ctx, hatColor, weaponVisual) {
         const blinkHidden = this.invulnerabilityTimer > 0
             && Math.floor(this.invulnerabilityTimer / BLINK_INTERVAL) % 2 === 0;
 
-        if (blinkHidden) return;
+        const drawWeapon = () => renderWeapon(ctx, this, weaponVisual);
+        if (blinkHidden) {
+            drawWeapon();
+            return;
+        }
+        const weaponBehind = weaponVisual?.direction?.y < -0.35;
+        if (weaponBehind) drawWeapon();
 
         const x = Math.round(this.x);
         const y = Math.round(this.y);
@@ -140,9 +147,6 @@ export class Player {
             ctx.fillRect(x + 2, y - 4, this.width - 4, 3);
             ctx.fillRect(x + 4, y - 7, this.width - 8, 3);
             ctx.fillRect(x + 5, y - 9, 2, 2);
-            ctx.fillRect(x + this.width + 2, y + 2, 3, 3); // staff orb
-            ctx.fillStyle = '#8d6e63';
-            ctx.fillRect(x + this.width + 3, y + 5, 1, this.height - 4);
         }
 
         if (this.invulnerabilityTimer > 0) {
@@ -151,5 +155,6 @@ export class Player {
             ctx.strokeRect(x - 2, y - 2, this.width + 4, this.height + 4);
         }
         ctx.restore();
+        if (!weaponBehind) drawWeapon();
     }
 }

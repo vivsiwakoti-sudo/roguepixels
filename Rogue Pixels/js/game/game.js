@@ -203,7 +203,12 @@ export class Game {
         for (const effect of this.effects) effect.render(ctx);
         for (const enemy of this.enemies) enemy.render(ctx);
         for (const enemy of this.dyingEnemies) enemy.render(ctx);
-        this.player.render(ctx, this.weapon.element.color);
+        const aimDirection = this.attackContext().dir;
+        this.player.render(ctx, this.weapon.element.color, {
+            ...this.weapon.visualState,
+            direction: aimDirection,
+            color: this.weapon.element.color,
+        });
         ctx.restore();
 
         if (this.transitionTimer > 0) {

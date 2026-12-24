@@ -41,6 +41,7 @@ export class Weapon {
         this.allSlots = this.elements.flatMap((element) => element.slots);
         this.elementIndex = 0;
         this.charging = null; // { slot, time } while a charge attack is held
+        this.visualAttack = null;
     }
 
     // name and color are undefined for weapons without elements.
@@ -50,6 +51,25 @@ export class Weapon {
 
     get slots() {
         return this.element.slots;
+    }
+
+    get visualState() {
+        const attack = this.visualAttack;
+        const chargingAttack = this.charging?.slot.attack;
+        return {
+            name: this.name,
+            isCharging: Boolean(this.charging),
+            chargeProgress: chargingAttack
+                ? Math.min(this.charging.time / chargingAttack.maxCharge, 1)
+                : 0,
+            attack: attack
+                ? {
+                    slot: attack.slot,
+                    charge: attack.charge,
+                    progress: Math.min(attack.age / attack.duration, 1),
+                }
+                : null,
+        };
     }
 
     switchElement() {
@@ -82,6 +102,10 @@ export class Weapon {
             slot.cooldownRemaining = Math.max(0, slot.cooldownRemaining - dt);
         }
         if (this.charging) this.charging.time += dt;
+        if (this.visualAttack) {
+            this.visualAttack.age += dt;
+            if (this.visualAttack.age >= this.visualAttack.duration) this.visualAttack = null;
+        }
     }
 
     // Returns the effects started this frame. ctx = { player, dir, aimPoint }.
@@ -114,6 +138,12 @@ export class Weapon {
 
     fire(slot, ctx, charge = 0) {
         slot.cooldownRemaining = slot.attack.cooldown;
+        this.visualAttack = {
+            slot: slot.key,
+            charge,
+            age: 0,
+            duration: Math.max(0.16, (slot.attack.delay ?? 0) + (slot.attack.duration ?? 0.18)),
+        };
         return BEHAVIORS[slot.attack.behavior](slot.attack, { ...ctx, charge });
     }
 }
