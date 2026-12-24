@@ -134,7 +134,7 @@ export class Game {
 
         if (this.player.isAlive) {
             for (const enemy of this.enemies) {
-                enemy.update(dt, this.player, this.arena, [this.player]);
+                enemy.update(dt, this.player, this.arena, [this.player], (effect) => this.effects.push(effect));
             }
         }
 
@@ -166,6 +166,7 @@ export class Game {
         const world = {
             enemies: this.enemies,
             arena: this.arena,
+            player: this.player,
             spawn: (effect) => this.effects.push(effect),
         };
         for (const effect of active) {

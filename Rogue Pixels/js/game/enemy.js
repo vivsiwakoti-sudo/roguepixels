@@ -1,4 +1,5 @@
 import { inflate, intersects, moveWithCollision } from '../engine/collision.js';
+import { EnemyProjectile } from './enemyProjectile.js';
 
 const HEALTH_BAR_HEIGHT = 2;
 const HEALTH_BAR_OFFSET = 4; // gap between the enemy's top edge and its health bar
@@ -32,11 +33,28 @@ export function createEnemy(definition, playerBase, x, y, scaling = { health: 1,
         maxHealth: stats.maxHealth * scaling.health,
         damage: stats.damage * scaling.damage,
         boss: definition.boss,
+        archetype: definition.archetype,
+        behavior: definition.behavior,
     });
 }
 
 export class Enemy {
-    constructor({ x, y, width, height, color, accentColor, maxHealth, speed, damage, attackRange, attackCooldown, boss }) {
+    constructor({
+        x,
+        y,
+        width,
+        height,
+        color,
+        accentColor,
+        maxHealth,
+        speed,
+        damage,
+        attackRange,
+        attackCooldown,
+        boss,
+        archetype,
+        behavior,
+    }) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -50,6 +68,8 @@ export class Enemy {
         this.damage = damage;
         this.attackRange = attackRange;
         this.attackCooldown = attackCooldown;
+        this.archetype = archetype ?? 'basic';
+        this.behavior = behavior ?? { movement: 'chase' };
         this.boss = boss ?? null;
         this.patternPhase = 'cooldown';
         this.patternTimer = this.boss?.attackPattern.cooldown ?? 0;
@@ -84,7 +104,7 @@ export class Enemy {
         if (stunDuration) this.stunTimer = Math.max(this.stunTimer, stunDuration);
     }
 
-    update(dt, target, arena, blockers) {
+    update(dt, target, arena, blockers, spawnEffect) {
         this.attackTimer = Math.max(0, this.attackTimer - dt);
 
         const stunned = this.stunTimer > 0;
@@ -99,10 +119,43 @@ export class Enemy {
         const dx = (target.x + target.width / 2) - (this.x + this.width / 2);
         const dy = (target.y + target.height / 2) - (this.y + this.height / 2);
         const distance = Math.hypot(dx, dy);
-        if (distance > 0) {
+        let movementDirection = 1;
+        if (this.behavior.movement === 'keepDistance') {
+            const minimumDistance = this.behavior.preferredDistance - this.behavior.distanceTolerance;
+            const maximumDistance = this.behavior.preferredDistance + this.behavior.distanceTolerance;
+            if (distance < minimumDistance) movementDirection = -1;
+            else if (distance <= maximumDistance) movementDirection = 0;
+        }
+        if (distance > 0 && movementDirection !== 0) {
             const step = speed * speedMultiplier * dt;
-            moveWithCollision(this, (dx / distance) * step, (dy / distance) * step, blockers);
+            moveWithCollision(
+                this,
+                (dx / distance) * step * movementDirection,
+                (dy / distance) * step * movementDirection,
+                blockers,
+            );
             arena.clamp(this);
+        }
+
+        if (this.archetype === 'ranger') {
+            if (this.attackTimer <= 0) {
+                if (typeof spawnEffect !== 'function') {
+                    throw new Error('Ranged enemies require an effect spawn callback');
+                }
+                const aimX = target.x + target.width / 2 - (this.x + this.width / 2);
+                const aimY = target.y + target.height / 2 - (this.y + this.height / 2);
+                const aimLength = Math.hypot(aimX, aimY) || 1;
+                spawnEffect(new EnemyProjectile({
+                    x: this.x + this.width / 2,
+                    y: this.y + this.height / 2,
+                    direction: { x: aimX / aimLength, y: aimY / aimLength },
+                    speed: this.behavior.projectileSpeed,
+                    damage: this.damage,
+                    color: this.behavior.projectileColor,
+                }));
+                this.attackTimer = this.attackCooldown;
+            }
+            return;
         }
 
         // Only attack when the player can be hit, so the attack isn't wasted during invulnerability.
@@ -174,13 +227,46 @@ export class Enemy {
         ctx.fillStyle = this.color;
         ctx.fillRect(x, y, this.width, this.height);
 
-        const eyeY = y + Math.max(2, Math.floor(this.height / 3));
-        const eyeGap = Math.max(3, Math.floor(this.width / 4));
-        ctx.fillStyle = this.accentColor ? '#fff3b0' : '#ffcdd2';
-        ctx.fillRect(x + Math.floor(this.width / 2) - eyeGap - 1, eyeY, 2, 2);
-        ctx.fillRect(x + Math.floor(this.width / 2) + eyeGap - 1, eyeY, 2, 2);
-        ctx.fillStyle = '#31121b';
-        ctx.fillRect(x + Math.floor(this.width / 2) - 2, y + Math.floor(this.height * 2 / 3), 4, 2);
+        if (this.archetype === 'runner') {
+            ctx.fillStyle = '#fff176';
+            ctx.fillRect(x + 2, y + 3, 2, this.height - 6);
+            ctx.fillRect(x + this.width - 4, y + 3, 2, this.height - 6);
+            ctx.fillStyle = '#3e2723';
+            ctx.fillRect(x + 3, y + 5, 2, 2);
+            ctx.fillRect(x + this.width - 5, y + 5, 2, 2);
+            ctx.fillStyle = '#ff7043';
+            ctx.fillRect(x - 3, y + this.height - 4, 3, 2);
+            ctx.fillRect(x + this.width, y + this.height - 4, 3, 2);
+        } else if (this.archetype === 'tank') {
+            ctx.fillStyle = '#455a64';
+            ctx.fillRect(x + 3, y + 3, this.width - 6, this.height - 6);
+            ctx.fillStyle = '#cfd8dc';
+            ctx.fillRect(x + 4, y + 3, this.width - 8, 2);
+            ctx.fillRect(x + 3, y + 5, 2, this.height - 10);
+            ctx.fillStyle = '#ff8a65';
+            ctx.fillRect(x + 6, y + 8, 3, 2);
+            ctx.fillRect(x + this.width - 9, y + 8, 3, 2);
+            ctx.fillStyle = '#263238';
+            ctx.fillRect(x + 7, y + this.height - 6, this.width - 14, 2);
+        } else if (this.archetype === 'ranger') {
+            ctx.fillStyle = '#263238';
+            ctx.fillRect(x + 2, y + 2, this.width - 4, 3);
+            ctx.fillStyle = '#ffcc80';
+            ctx.fillRect(x + 4, y + 6, 2, 2);
+            ctx.fillRect(x + this.width - 6, y + 6, 2, 2);
+            ctx.fillStyle = '#ffe082';
+            ctx.fillRect(x + this.width - 1, y + 4, 2, this.height - 5);
+            ctx.fillRect(x + this.width + 1, y + 4, 1, 2);
+            ctx.fillRect(x + this.width + 1, y + this.height - 3, 1, 2);
+        } else {
+            const eyeY = y + Math.max(2, Math.floor(this.height / 3));
+            const eyeGap = Math.max(3, Math.floor(this.width / 4));
+            ctx.fillStyle = this.accentColor ? '#fff3b0' : '#ffcdd2';
+            ctx.fillRect(x + Math.floor(this.width / 2) - eyeGap - 1, eyeY, 2, 2);
+            ctx.fillRect(x + Math.floor(this.width / 2) + eyeGap - 1, eyeY, 2, 2);
+            ctx.fillStyle = '#31121b';
+            ctx.fillRect(x + Math.floor(this.width / 2) - 2, y + Math.floor(this.height * 2 / 3), 4, 2);
+        }
 
         if (this.slowTimer > 0) {
             ctx.fillStyle = 'rgba(129, 212, 250, 0.55)';
