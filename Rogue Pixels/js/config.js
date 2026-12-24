@@ -7,9 +7,12 @@ export const CONFIG = {
         width: 960,
         height: 720,
         wallThickness: 32,
-        tileSize: 16,
         wallColor: '#14141e',
-        floorColors: ['#3a3d4f', '#343747'],
+        floorTileWidth: 52,
+        floorTileHeight: 40,
+        floorMortarColor: '#11191b',
+        floorColors: ['#354549', '#3d4e52', '#43565a', '#303f43'],
+        floorSpeckleColors: ['#263438', '#506166', '#718084', '#1e2b2f'],
     },
 
     player: {
@@ -48,7 +51,7 @@ export const CONFIG = {
         sword: {
             name: 'Sword',
             moveset: {
-                m1: { name: 'Slash', behavior: 'slash', trigger: 'hold', damage: 25, cooldown: 0.4, range: 18, arc: 90, duration: 0.15, color: 'rgba(255, 255, 255, 0.6)' },
+                m1: { name: 'Slash', behavior: 'slash', trigger: 'hold', damage: 25, cooldown: 0.4, range: 31.5, arc: 90, duration: 0.15, color: 'rgba(255, 255, 255, 0.6)' },
                 m2: { name: 'Heavy', behavior: 'slash', trigger: 'press', damage: 50, cooldown: 1.2, range: 22, arc: 120, delay: 0.25, duration: 0.2, color: 'rgba(255, 213, 79, 0.7)' },
                 q: { name: 'Dash', behavior: 'dashSlash', trigger: 'press', damage: 30, cooldown: 3, range: 16, arc: 120, distance: 56, duration: 0.15, color: 'rgba(129, 212, 250, 0.7)' },
                 e: { name: 'Spin', behavior: 'spin', trigger: 'press', damage: 15, cooldown: 5, radius: 26, hits: 3, interval: 0.2, color: 'rgba(255, 255, 255, 0.4)' },
@@ -82,7 +85,16 @@ export const CONFIG = {
             stats: { maxHealth: 1.1, speed: 1.1, attackDamage: 1.1, attackSpeed: 1.1, resistance: 1.1 },
             appearance: { body: '#4fc3f7', light: '#a5eaff', trim: '#ffffff', style: 'balanced' },
             cooldownMultiplier: 1,
-            abilities: {},
+            abilities: {
+                sword: {
+                    m2: { name: 'Measured Cut', arc: 135, delay: 0.18 },
+                    q: { name: 'Lunge', distance: 64 },
+                },
+                bow: {
+                    m1: { name: 'Quickshot', cooldown: 0.32 },
+                    q: { name: 'Wide Volley', count: 4, spread: 16 },
+                },
+            },
         },
         berserker: {
             name: 'Berserker',
@@ -91,10 +103,13 @@ export const CONFIG = {
             cooldownMultiplier: 0.65,
             abilities: {
                 sword: {
+                    m1: { name: 'Ravaging Slash', arc: 110 },
                     m2: { name: 'Cleave', behavior: 'slam', trigger: 'press', damage: 40, cooldown: 2, radius: 36, delay: 0.1, duration: 0.2, color: 'rgba(239, 83, 80, 0.7)' },
+                    q: { name: 'Blood Rush', distance: 68, damage: 36 },
                 },
                 bow: {
                     m2: { name: 'Barrage', behavior: 'volley', trigger: 'press', damage: 12, cooldown: 3, count: 5, spread: 8, speed: 300, maxDistance: 260, color: '#ffe082' },
+                    r: { name: 'Sunder Shot', damage: 42, pierce: 3 },
                 },
             },
         },
@@ -106,9 +121,11 @@ export const CONFIG = {
             abilities: {
                 sword: {
                     m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
+                    e: { name: 'Sanctified Spin', damage: 18, radius: 30 },
                 },
                 bow: {
                     m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
+                    q: { name: 'Ward Volley', damage: 18, count: 4, spread: 10 },
                 },
             },
         },
@@ -117,7 +134,16 @@ export const CONFIG = {
             stats: { maxHealth: 0.75, speed: 0.9 },
             appearance: { body: '#5c6bc0', light: '#9fa8da', trim: '#e1bee7', style: 'mage' },
             cooldownMultiplier: 1,
-            abilities: {},
+            abilities: {
+                sword: {
+                    q: { name: 'Runed Lunge', damage: 36, range: 20, arc: 135 },
+                    r: { name: 'Arcane Slam', radius: 54, delay: 0.25 },
+                },
+                bow: {
+                    q: { name: 'Arcane Volley', count: 4, spread: 10, damage: 18 },
+                    r: { name: 'Runed Piercer', damage: 42, pierce: 3 },
+                },
+            },
             elements: {
                 fire: {
                     name: 'Fire',
