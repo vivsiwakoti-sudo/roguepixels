@@ -37,6 +37,7 @@ export class Game {
         this.stage = stage;
         this.arena = arena;
         this.enemies = enemies;
+        this.dyingEnemies = [];
         this.effects = []; // live attacks: slashes, projectiles, explosions, etc.
 
         this.player.x = (arena.width - this.player.width) / 2;
@@ -49,7 +50,6 @@ export class Game {
     completeStage() {
         if (this.stage >= this.world.stageCount) {
             this.isWorldComplete = true;
-            this.isGameOver = true;
             return;
         }
         const next = this.stage + 1;
@@ -101,6 +101,7 @@ export class Game {
     }
 
     update(dt) {
+        this.updateDyingEnemies(dt);
         if (this.isGameOver) return;
 
         if (this.transitionTimer > 0) {
@@ -129,7 +130,7 @@ export class Game {
         }
         this.updateEffects(dt);
 
-        this.enemies = this.enemies.filter((enemy) => enemy.isAlive);
+        this.collectDefeatedEnemies();
         this.hud.setRemainingEnemies(this.enemies.length);
 
         if (this.player.isAlive) {
@@ -137,13 +138,28 @@ export class Game {
                 enemy.update(dt, this.player, this.arena, [this.player], (effect) => this.effects.push(effect));
             }
         }
+        this.collectDefeatedEnemies();
+        this.hud.setRemainingEnemies(this.enemies.length);
 
         this.camera.follow(this.player, this.display.width, this.display.height, this.arena);
         this.hud.update(this.player, this.weapon);
         this.input.flush();
 
         if (this.player.isAlive && this.enemies.length === 0) this.completeStage();
-        this.isGameOver = this.isWorldComplete || !this.player.isAlive;
+        this.isGameOver = !this.player.isAlive || (this.isWorldComplete && this.dyingEnemies.length === 0);
+    }
+
+    collectDefeatedEnemies() {
+        const alive = [];
+        for (const enemy of this.enemies) {
+            if (enemy.isAlive) alive.push(enemy);
+            else this.dyingEnemies.push(enemy);
+        }
+        this.enemies = alive;
+    }
+
+    updateDyingEnemies(dt) {
+        this.dyingEnemies = this.dyingEnemies.filter((enemy) => !enemy.updateDeath(dt));
     }
 
     // Aim comes from the mouse in world space. Without a mouse yet, attacks use the facing direction.
@@ -186,6 +202,7 @@ export class Game {
         this.arena.render(ctx);
         for (const effect of this.effects) effect.render(ctx);
         for (const enemy of this.enemies) enemy.render(ctx);
+        for (const enemy of this.dyingEnemies) enemy.render(ctx);
         this.player.render(ctx, this.weapon.element.color);
         ctx.restore();
 

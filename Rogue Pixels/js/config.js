@@ -45,8 +45,8 @@ export const CONFIG = {
     // trigger: 'hold' = auto-fires while held, 'press' = fires once per press,
     //          'charge' = hold to charge, fires on release.
     // All distances are in logical pixels; cooldown and durations are in seconds.
-    // Optional on-hit numbers: burnDamage (per second) + burnDuration, slow (speed multiplier) + slowDuration,
-    // stunDuration, lifesteal (fraction of damage dealt that heals the player).
+    // Optional on-hit values: burnDamage/poisonDamage (per second) + their duration, slow (speed multiplier)
+    // + slowDuration, freezeDuration, stunDuration, and lifesteal (fraction of damage dealt that heals the player).
     weapons: {
         sword: {
             name: 'Sword',
@@ -220,6 +220,7 @@ export const CONFIG = {
             damageMultiplier: 0.55,
             attackRange: 4,
             attackCooldown: 0.8,
+            knockbackMultiplier: 1.25,
         },
         tank: {
             width: 22,
@@ -232,6 +233,7 @@ export const CONFIG = {
             damageMultiplier: 1.5,
             attackRange: 8,
             attackCooldown: 1.2,
+            knockbackMultiplier: 0.35,
         },
         ranger: {
             width: 14,
@@ -251,6 +253,7 @@ export const CONFIG = {
                 projectileSpeed: 180,
                 projectileColor: '#80cbc4',
             },
+            knockbackMultiplier: 1,
         },
         strong: {
             width: 18,
@@ -273,6 +276,8 @@ export const CONFIG = {
             damageMultiplier: 1.8,
             attackRange: 8,
             attackCooldown: 0.8,
+            knockbackMultiplier: 0.05,
+            statusResistance: { freeze: 0.75, stun: 0.75, slow: 0.5 },
             boss: {
                 attackPattern: {
                     type: 'charge',
@@ -294,6 +299,8 @@ export const CONFIG = {
             damageMultiplier: 2.2,
             attackRange: 10,
             attackCooldown: 1,
+            knockbackMultiplier: 0.02,
+            statusResistance: { freeze: 0.8, stun: 0.8, slow: 0.6 },
             boss: {
                 attackPattern: {
                     type: 'pulse',

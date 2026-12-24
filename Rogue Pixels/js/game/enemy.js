@@ -7,6 +7,18 @@ const HEALTH_BAR_BACKGROUND = '#1b1b1b';
 const HEALTH_BAR_FILL = '#66bb6a';
 const BOSS_HEALTH_BAR_HEIGHT = 4;
 const BOSS_HEALTH_BAR_WIDTH = 72;
+const DAMAGE_NUMBER_DURATION = 0.42;
+const DOT_NUMBER_MERGE_WINDOW = 0.2;
+const MAX_DAMAGE_NUMBERS = 6;
+const HIT_FLASH_DURATION = 0.1;
+const KNOCKBACK_SPEED = 100;
+const KNOCKBACK_DURATION = 0.12;
+const DAMAGE_NUMBER_COLORS = {
+    normal: '#fff59d',
+    critical: '#ff7043',
+    burn: '#ffab91',
+    poison: '#a5d6a7',
+};
 
 // Uses the player's base stats (not live values) so upgrades later don't silently rebalance enemies.
 export function deriveEnemyStats(definition, playerBase) {
@@ -35,6 +47,8 @@ export function createEnemy(definition, playerBase, x, y, scaling = { health: 1,
         boss: definition.boss,
         archetype: definition.archetype,
         behavior: definition.behavior,
+        statusResistance: definition.statusResistance,
+        knockbackMultiplier: definition.knockbackMultiplier,
     });
 }
 
@@ -54,6 +68,8 @@ export class Enemy {
         boss,
         archetype,
         behavior,
+        statusResistance,
+        knockbackMultiplier,
     }) {
         this.x = x;
         this.y = y;
@@ -70,6 +86,8 @@ export class Enemy {
         this.attackCooldown = attackCooldown;
         this.archetype = archetype ?? 'basic';
         this.behavior = behavior ?? { movement: 'chase' };
+        this.statusResistance = statusResistance ?? {};
+        this.knockbackMultiplier = knockbackMultiplier ?? 1;
         this.boss = boss ?? null;
         this.patternPhase = 'cooldown';
         this.patternTimer = this.boss?.attackPattern.cooldown ?? 0;
@@ -78,42 +96,94 @@ export class Enemy {
 
         this.burnTimer = 0;
         this.burnDamage = 0; // per second
+        this.poisonTimer = 0;
+        this.poisonDamage = 0; // per second
         this.slowTimer = 0;
         this.slowFactor = 1;
+        this.freezeTimer = 0;
         this.stunTimer = 0;
+        this.hitFlashTimer = 0;
+        this.knockbackX = 0;
+        this.knockbackY = 0;
+        this.knockbackTimer = 0;
+        this.damageNumbers = [];
+        this.isDying = false;
+        this.deathTimer = 0;
+        this.deathDuration = this.boss ? 0.85 : this.archetype === 'tank' ? 0.58 : 0.42;
     }
 
     get isAlive() {
-        return this.health > 0;
+        return this.health > 0 && !this.isDying;
     }
 
-    takeDamage(amount) {
+    takeDamage(amount, type = 'normal', source) {
+        if (!this.isAlive || amount <= 0) return 0;
+        const previousHealth = this.health;
         this.health = Math.max(0, this.health - amount);
+        const damageDealt = previousHealth - this.health;
+        if (damageDealt <= 0) return 0;
+
+        this.addDamageNumber(damageDealt, type);
+        if (type !== 'burn' && type !== 'poison') {
+            this.hitFlashTimer = HIT_FLASH_DURATION;
+            this.applyKnockback(source);
+        }
+        if (this.health === 0) this.beginDeath();
+        return damageDealt;
     }
 
     // Re-applying a status refreshes it rather than stacking.
-    applyStatus({ burnDamage, burnDuration, slow, slowDuration, stunDuration }) {
-        if (burnDuration) {
+    applyStatus({ burnDamage, burnDuration, poisonDamage, poisonDuration, slow, slowDuration, freezeDuration, stunDuration }) {
+        if (!this.isAlive) return;
+        if (burnDamage > 0 && burnDuration > 0) {
             this.burnDamage = this.burnTimer > 0 ? Math.max(this.burnDamage, burnDamage) : burnDamage;
             this.burnTimer = Math.max(this.burnTimer, burnDuration);
         }
-        if (slowDuration) {
-            this.slowFactor = this.slowTimer > 0 ? Math.min(this.slowFactor, slow) : slow;
-            this.slowTimer = Math.max(this.slowTimer, slowDuration);
+        if (poisonDamage > 0 && poisonDuration > 0) {
+            this.poisonDamage = this.poisonTimer > 0 ? Math.max(this.poisonDamage, poisonDamage) : poisonDamage;
+            this.poisonTimer = Math.max(this.poisonTimer, poisonDuration);
         }
-        if (stunDuration) this.stunTimer = Math.max(this.stunTimer, stunDuration);
+        if (slowDuration > 0 && slow > 0) {
+            this.slowFactor = this.slowTimer > 0 ? Math.min(this.slowFactor, slow) : slow;
+            this.slowTimer = Math.max(this.slowTimer, this.resistedDuration('slow', slowDuration));
+        }
+        if (freezeDuration > 0) {
+            this.freezeTimer = Math.max(this.freezeTimer, this.resistedDuration('freeze', freezeDuration));
+        }
+        if (stunDuration > 0) {
+            this.stunTimer = Math.max(this.stunTimer, this.resistedDuration('stun', stunDuration));
+        }
     }
 
     update(dt, target, arena, blockers, spawnEffect) {
-        this.attackTimer = Math.max(0, this.attackTimer - dt);
+        if (!this.isAlive) return;
 
+        this.attackTimer = Math.max(0, this.attackTimer - dt);
+        this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+        this.updateDamageNumbers(dt);
         const stunned = this.stunTimer > 0;
+        const frozen = this.freezeTimer > 0;
         const speed = this.slowTimer > 0 ? this.speed * this.slowFactor : this.speed;
-        if (this.burnTimer > 0) this.takeDamage(this.burnDamage * Math.min(dt, this.burnTimer));
+        if (this.burnTimer > 0) this.takeDamage(this.burnDamage * Math.min(dt, this.burnTimer), 'burn');
+        if (this.poisonTimer > 0) this.takeDamage(this.poisonDamage * Math.min(dt, this.poisonTimer), 'poison');
         this.burnTimer = Math.max(0, this.burnTimer - dt);
+        this.poisonTimer = Math.max(0, this.poisonTimer - dt);
         this.slowTimer = Math.max(0, this.slowTimer - dt);
+        this.freezeTimer = Math.max(0, this.freezeTimer - dt);
         this.stunTimer = Math.max(0, this.stunTimer - dt);
-        if (stunned || !this.isAlive) return;
+        if (!this.isAlive) return;
+        const knockbackTime = Math.min(dt, this.knockbackTimer);
+        if (!frozen && knockbackTime > 0) {
+            moveWithCollision(
+                this,
+                this.knockbackX * knockbackTime,
+                this.knockbackY * knockbackTime,
+                blockers,
+            );
+            arena.clamp(this);
+        }
+        this.knockbackTimer = Math.max(0, this.knockbackTimer - dt);
+        if (stunned || frozen || !this.isAlive) return;
 
         const speedMultiplier = this.updateBossPattern(dt, target);
         const dx = (target.x + target.width / 2) - (this.x + this.width / 2);
@@ -152,6 +222,7 @@ export class Enemy {
                     speed: this.behavior.projectileSpeed,
                     damage: this.damage,
                     color: this.behavior.projectileColor,
+                    owner: this,
                 }));
                 this.attackTimer = this.attackCooldown;
             }
@@ -166,6 +237,72 @@ export class Enemy {
             target.takeDamage(this.damage);
             this.attackTimer = this.attackCooldown;
         }
+    }
+
+    resistedDuration(effect, duration) {
+        const resistance = Math.min(1, Math.max(0, this.statusResistance[effect] ?? 0));
+        return duration * (1 - resistance);
+    }
+
+    addDamageNumber(amount, type) {
+        const isDamageOverTime = type === 'burn' || type === 'poison';
+        const recentNumber = isDamageOverTime
+            ? [...this.damageNumbers].reverse().find((number) => number.type === type
+                && number.age <= DOT_NUMBER_MERGE_WINDOW)
+            : null;
+        if (recentNumber) {
+            recentNumber.amount += amount;
+            return;
+        }
+
+        const healthBarOffset = this.boss ? HEALTH_BAR_OFFSET + 4 : HEALTH_BAR_OFFSET;
+        this.damageNumbers.push({
+            amount,
+            type,
+            age: 0,
+            x: this.x + this.width / 2,
+            y: this.y - healthBarOffset - 6,
+        });
+        if (this.damageNumbers.length > MAX_DAMAGE_NUMBERS) this.damageNumbers.shift();
+    }
+
+    updateDamageNumbers(dt) {
+        for (const number of this.damageNumbers) {
+            number.age += dt;
+            number.y -= 14 * dt;
+        }
+        this.damageNumbers = this.damageNumbers.filter((number) => number.age < DAMAGE_NUMBER_DURATION);
+    }
+
+    applyKnockback(source) {
+        const centerX = this.x + this.width / 2;
+        const centerY = this.y + this.height / 2;
+        const dx = source ? centerX - source.x : 0;
+        const dy = source ? centerY - source.y : -1;
+        const length = Math.hypot(dx, dy) || 1;
+        const strength = KNOCKBACK_SPEED * this.knockbackMultiplier;
+        this.knockbackX = (dx / length) * strength;
+        this.knockbackY = (dy / length) * strength;
+        this.knockbackTimer = KNOCKBACK_DURATION;
+    }
+
+    beginDeath() {
+        if (this.isDying) return;
+        this.isDying = true;
+        this.deathTimer = 0;
+        this.attackTimer = 0;
+        this.burnTimer = 0;
+        this.poisonTimer = 0;
+        this.slowTimer = 0;
+        this.freezeTimer = 0;
+        this.stunTimer = 0;
+        this.knockbackTimer = 0;
+    }
+
+    updateDeath(dt) {
+        this.deathTimer = Math.min(this.deathDuration, this.deathTimer + dt);
+        this.updateDamageNumbers(dt);
+        return this.deathTimer >= this.deathDuration;
     }
 
     updateBossPattern(dt, target) {
@@ -204,6 +341,11 @@ export class Enemy {
     render(ctx) {
         const x = Math.round(this.x);
         const y = Math.round(this.y);
+        if (this.isDying) {
+            this.renderDeath(ctx);
+            this.renderDamageNumbers(ctx);
+            return;
+        }
         if (this.boss && this.patternPhase === 'windup') {
             const pattern = this.boss.attackPattern;
             ctx.save();
@@ -248,6 +390,12 @@ export class Enemy {
             ctx.fillRect(x + this.width - 9, y + 8, 3, 2);
             ctx.fillStyle = '#263238';
             ctx.fillRect(x + 7, y + this.height - 6, this.width - 14, 2);
+        } else if (this.archetype === 'runner') {
+            const slide = Math.round(progress * 10);
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x + slide, this.y + Math.floor(this.height * 0.65), Math.max(1, this.width - slide), 3);
+            ctx.fillStyle = this.accentColor ?? '#ffffff';
+            ctx.fillRect(this.x + slide - 3, this.y + this.height - 2, 3, 2);
         } else if (this.archetype === 'ranger') {
             ctx.fillStyle = '#263238';
             ctx.fillRect(x + 2, y + 2, this.width - 4, 3);
@@ -280,11 +428,29 @@ export class Enemy {
             ctx.fillStyle = '#ffeb3b';
             ctx.fillRect(x + Math.floor(this.width / 2) - 1, y + this.height - 3 - flicker, 2, 3);
         }
+        if (this.poisonTimer > 0) {
+            const bubble = Math.floor(this.poisonTimer * 8) % 3;
+            ctx.fillStyle = '#a5d6a7';
+            ctx.fillRect(x + 2 + bubble, y - 3 - bubble, 2, 2);
+            ctx.fillRect(x + this.width - 4 - bubble, y - 5 + bubble, 2, 2);
+        }
+        if (this.freezeTimer > 0) {
+            ctx.fillStyle = '#b3e5fc';
+            ctx.fillRect(x + Math.floor(this.width / 2) - 1, y - 6, 2, 6);
+            ctx.fillRect(x + Math.floor(this.width / 2) - 3, y - 4, 6, 2);
+            ctx.fillRect(x + Math.floor(this.width / 2) - 2, y - 6, 1, 2);
+            ctx.fillRect(x + Math.floor(this.width / 2) + 1, y - 2, 1, 2);
+        }
         if (this.stunTimer > 0) {
             ctx.fillStyle = '#fff59d';
             for (const offset of [-5, 0, 5]) {
                 ctx.fillRect(x + Math.floor(this.width / 2) + offset - 1, y - HEALTH_BAR_OFFSET - 4, 2, 2);
             }
+        }
+        if (this.hitFlashTimer > 0) {
+            const opacity = (this.hitFlashTimer / HIT_FLASH_DURATION) * 0.75;
+            ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+            ctx.fillRect(x, y, this.width, this.height);
         }
 
         const isBoss = this.boss !== null;
@@ -297,5 +463,71 @@ export class Enemy {
         ctx.fillRect(barX, barY, barWidth, barHeight);
         ctx.fillStyle = HEALTH_BAR_FILL;
         ctx.fillRect(barX, barY, Math.round(barWidth * ratio), barHeight);
+        this.renderDamageNumbers(ctx);
+    }
+
+    renderDamageNumbers(ctx) {
+        ctx.save();
+        for (const number of this.damageNumbers) {
+            const progress = number.age / DAMAGE_NUMBER_DURATION;
+            const opacity = Math.max(0, 1 - progress);
+            const amount = Number(number.amount.toFixed(2)).toString();
+            const text = number.type === 'critical' ? `${amount}!` : amount;
+            ctx.globalAlpha = opacity;
+            ctx.font = number.type === 'critical' ? 'bold 9px monospace' : 'bold 7px monospace';
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#101820';
+            ctx.strokeText(text, number.x, number.y);
+            ctx.fillStyle = DAMAGE_NUMBER_COLORS[number.type] ?? DAMAGE_NUMBER_COLORS.normal;
+            ctx.fillText(text, number.x, number.y);
+        }
+        ctx.restore();
+    }
+
+    renderDeath(ctx) {
+        const progress = Math.min(1, this.deathTimer / this.deathDuration);
+        const centerX = this.x + this.width / 2;
+        const centerY = this.y + this.height / 2;
+        ctx.save();
+        ctx.globalAlpha = 1 - progress;
+
+        if (this.boss) {
+            ctx.strokeStyle = this.accentColor ?? '#fff59d';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, this.width / 2 + progress * 28, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = this.color;
+            const size = Math.max(1, Math.round(this.width * (1 - progress)));
+            ctx.fillRect(centerX - size / 2, centerY - size / 2, size, size);
+            ctx.fillStyle = this.accentColor ?? '#ffffff';
+            for (const direction of [-1, 1]) {
+                const offset = Math.round(progress * 22) * direction;
+                ctx.fillRect(centerX + offset - 2, centerY - offset - 2, 4, 4);
+            }
+        } else if (this.archetype === 'tank') {
+            const spread = Math.round(progress * 12);
+            const halfWidth = Math.max(2, Math.floor(this.width / 2 - 2));
+            const halfHeight = Math.max(2, Math.floor(this.height / 2 - 2));
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x - spread, this.y - spread, halfWidth, halfHeight);
+            ctx.fillRect(centerX + spread, this.y - spread, halfWidth, halfHeight);
+            ctx.fillRect(this.x - spread, centerY + spread, halfWidth, halfHeight);
+            ctx.fillRect(centerX + spread, centerY + spread, halfWidth, halfHeight);
+        } else if (this.archetype === 'ranger') {
+            const spread = Math.round(progress * 9);
+            ctx.fillStyle = this.color;
+            for (const direction of [-1, 1]) {
+                ctx.fillRect(centerX + direction * spread - 2, centerY - spread, 3, 3);
+                ctx.fillRect(centerX + direction * spread - 2, centerY + spread, 3, 3);
+            }
+        } else {
+            const height = Math.max(1, Math.round(this.height * (1 - progress)));
+            const width = Math.max(1, Math.round(this.width * (1 - progress)));
+            ctx.fillStyle = this.color;
+            ctx.fillRect(centerX - width / 2, centerY - height / 2, width, height);
+        }
+        ctx.restore();
     }
 }

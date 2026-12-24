@@ -4,19 +4,20 @@ const PROJECTILE_SIZE = 4;
 const MAX_STEP = 2;
 
 export class EnemyProjectile {
-    constructor({ x, y, direction, speed, damage, color }) {
+    constructor({ x, y, direction, speed, damage, color, owner }) {
         this.x = x;
         this.y = y;
         this.direction = direction;
         this.speed = speed;
         this.damage = damage;
         this.color = color;
+        this.owner = owner;
         this.done = false;
     }
 
     update(dt, world) {
         const player = world.player;
-        if (!player.isAlive) {
+        if (!this.owner.isAlive || !player.isAlive) {
             this.done = true;
             return;
         }

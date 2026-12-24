@@ -109,7 +109,7 @@ export class ArcSlash {
         if (!this.landed && this.age >= this.delay) {
             this.landed = true;
             damageEnemies(world.enemies, this.alreadyHit, this.damage,
-                (enemy) => sectorHitsRect(this.origin, this.dir, this.range, this.arc, enemy), this.onHit);
+                (enemy) => sectorHitsRect(this.origin, this.dir, this.range, this.arc, enemy), this.onHit, this.origin);
         }
         if (this.age >= this.delay + this.duration) this.done = true;
     }
@@ -155,7 +155,7 @@ export class DashSlash {
 
         const origin = this.player.center;
         damageEnemies(world.enemies, this.alreadyHit, this.damage,
-            (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy), this.onHit);
+            (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy), this.onHit, origin);
 
         if (this.age >= this.duration) this.done = true;
     }
@@ -196,7 +196,7 @@ export class Spin {
             this.ticks += 1;
             const center = this.player.center;
             damageEnemies(world.enemies, new Set(), this.damage,
-                (enemy) => circleHitsRect(center, this.radius, enemy), this.onHit);
+                (enemy) => circleHitsRect(center, this.radius, enemy), this.onHit, center);
         }
         if (this.age >= this.lifetime) this.done = true;
     }
@@ -233,8 +233,9 @@ export class Spin {
 
 // Area hit at a point (ground slams, explosions, rain strikes). Lands after `delay`, then fades.
 export class Burst {
-    constructor({ x, y, radius, damage, delay = 0, duration, color, onHit }) {
+    constructor({ x, y, radius, damage, delay = 0, duration, color, onHit, source }) {
         this.onHit = onHit;
+        this.source = source ?? { x, y };
         this.center = { x, y };
         this.radius = radius;
         this.damage = damage;
@@ -253,7 +254,7 @@ export class Burst {
         if (!this.landed && this.age >= this.delay) {
             this.landed = true;
             damageEnemies(world.enemies, this.alreadyHit, this.damage,
-                (enemy) => circleHitsRect(this.center, this.radius, enemy), this.onHit);
+                (enemy) => circleHitsRect(this.center, this.radius, enemy), this.onHit, this.source);
         }
         if (this.age >= this.delay + this.duration) this.done = true;
     }
@@ -311,7 +312,7 @@ export class Shockwave {
         this.age += dt;
         const reach = this.range * this.progress;
         damageEnemies(world.enemies, this.alreadyHit, this.damage,
-            (enemy) => sectorHitsRect(this.origin, this.dir, reach, this.arc, enemy), this.onHit);
+            (enemy) => sectorHitsRect(this.origin, this.dir, reach, this.arc, enemy), this.onHit, this.origin);
         if (this.age >= this.duration) this.done = true;
     }
 

@@ -54,7 +54,7 @@ export class Projectile {
         for (const enemy of world.enemies) {
             if (!enemy.isAlive || this.alreadyHit.has(enemy) || !intersects(box, enemy)) continue;
             this.alreadyHit.add(enemy);
-            hitEnemy(enemy, this.damage, this.onHit);
+            hitEnemy(enemy, this.damage, this.onHit, { x: this.x, y: this.y });
             if (this.pierceLeft === 0) {
                 this.end(world);
                 return;
