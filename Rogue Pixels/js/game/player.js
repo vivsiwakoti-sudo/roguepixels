@@ -56,7 +56,7 @@ export class Player {
             this.hitDirection = { x: dx / length, y: dy / length };
         }
         if (previousHealth > 0 && this.health === 0) this.deathAnimationTimer = 0;
-        this.onDamage?.(kind);
+        this.onDamage?.({ kind, damageReceived: previousHealth - this.health });
     }
 
     heal(amount) {
@@ -160,7 +160,12 @@ export class Player {
             offsetY += Math.round(progress * 3);
         }
         const visualState = weaponVisual
-            ? { ...weaponVisual, playerOffset: { x: offsetX, y: offsetY } }
+            ? {
+                ...weaponVisual,
+                playerOffset: { x: offsetX, y: offsetY },
+                animationTime: this.animationTime,
+                isMoving: this.isMoving,
+            }
             : null;
         const drawWeapon = () => renderWeapon(ctx, this, visualState);
         if (blinkHidden) {

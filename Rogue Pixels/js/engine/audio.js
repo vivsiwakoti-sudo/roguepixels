@@ -51,13 +51,15 @@ export class AudioSystem {
         const slotIndex = Math.max(0, SLOT_ORDER.indexOf(slot));
         const sword = weapon === 'Sword';
         const daggers = weapon === 'Dual Daggers';
+        const hammer = weapon === 'Warhammer';
         const base = sword ? [580, 340, 460, 720, 260, 180][slotIndex]
             : daggers ? [880, 560, 740, 980, 640, 360][slotIndex]
-                : [760, 430, 680, 520, 360, 220][slotIndex];
+                : hammer ? [180, 110, 140, 240, 90, 48][slotIndex]
+                    : [760, 430, 680, 520, 360, 220][slotIndex];
         const strength = slot === 'f' ? 1.45 : slot === 'm2' ? 1.2 : 1;
         const chargeScale = 1 + Math.max(0, Math.min(1, charge)) * 0.6;
         const notes = [
-            { start: base * strength, end: base * 0.42, duration: sword ? 0.13 : daggers ? 0.06 : 0.09, type: 'sawtooth', volume: 0.12 },
+            { start: base * strength, end: base * 0.42, duration: sword ? 0.13 : daggers ? 0.06 : hammer ? 0.18 : 0.09, type: 'sawtooth', volume: hammer ? 0.16 : 0.12 },
         ];
         if (daggers) {
             notes.push({ start: base * 1.55, end: base * 0.7, duration: 0.07, type: 'triangle', volume: 0.07, delay: 0.035 });

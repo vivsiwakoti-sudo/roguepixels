@@ -1,5 +1,5 @@
 import {
-    Aegis, ArcSlash, Burst, DaggerCrosscut, DaggerFlurry, DaggerOrbit, DaggerStep, DashSlash,
+    Aegis, ArcSlash, Burst, DaggerCrosscut, DaggerFlurry, DaggerOrbit, DaggerStep, DashSlash, HammerBurst,
     RainOfArrows, Shockwave, Spin,
 } from './effects.js';
 import { Projectile } from './projectile.js';
@@ -155,6 +155,38 @@ export const BEHAVIORS = {
                 onHit: hitEffect(attack, player),
                 x,
                 y,
+                radius: attack.radius,
+                damage: attack.damage,
+                delay: attack.delay,
+                duration: attack.duration,
+                color: attack.color,
+            }),
+        ];
+    },
+
+    hammerSlam: (attack, { player }) => {
+        const center = player.center;
+        return [
+            new HammerBurst({
+                ...center,
+                onHit: hitEffect(attack, player),
+                source: center,
+                radius: attack.radius,
+                damage: attack.damage,
+                delay: attack.delay,
+                duration: attack.duration,
+                color: attack.color,
+            }),
+        ];
+    },
+
+    hammerBlast: (attack, { player, dir, aimPoint }) => {
+        const center = targetPoint(attack.range, player, dir, aimPoint);
+        return [
+            new HammerBurst({
+                ...center,
+                onHit: hitEffect(attack, player),
+                source: player.center,
                 radius: attack.radius,
                 damage: attack.damage,
                 delay: attack.delay,

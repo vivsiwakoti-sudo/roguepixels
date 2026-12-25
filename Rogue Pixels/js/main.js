@@ -5,13 +5,17 @@ import { GameLoop } from './engine/gameLoop.js';
 import { Input } from './engine/input.js';
 import { Game } from './game/game.js';
 import { resolveLoadout } from './game/loadout.js';
+import { StatisticsStore } from './game/statistics.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
+import { StatisticsScreen } from './ui/statisticsScreen.js';
 import { UpgradeScreen } from './ui/upgradeScreen.js';
 
 const display = new Display(document.getElementById('game-canvas'), CONFIG.pixelScale);
 const input = new Input();
 const audio = new AudioSystem();
+const statistics = new StatisticsStore();
+const statisticsScreen = new StatisticsScreen(document.getElementById('statistics-content'), statistics);
 const hud = new Hud(
     document.getElementById('hud'),
     document.getElementById('abilities'),
@@ -48,6 +52,7 @@ function startRun({ weapon, playstyle }) {
         hud,
         upgradeScreen,
         audio,
+        statistics,
     });
     endScreen.hide();
     pauseOverlay.hidden = true;
@@ -62,6 +67,7 @@ function startRun({ weapon, playstyle }) {
 }
 
 function returnToMenu() {
+    if (game && !game.isGameOver) statistics.abandonRun();
     game = null;
     endScreenShown = false;
     endScreen.hide();
@@ -98,7 +104,7 @@ class EndScreen {
     }
 }
 
-const menu = new Menu(document.getElementById('menu'), CONFIG, startRun);
+const menu = new Menu(document.getElementById('menu'), CONFIG, startRun, () => statisticsScreen.render());
 const endScreen = new EndScreen(document.getElementById('endscreen'), () => startRun(lastRun), returnToMenu);
 
 pauseButton.addEventListener('click', () => {
@@ -132,6 +138,8 @@ document.getElementById('mute-sfx').addEventListener('click', (event) => {
     event.currentTarget.textContent = muted ? 'On' : 'Off';
 });
 
+window.addEventListener('pagehide', () => statistics.save());
+
 const loop = new GameLoop({
     update: (dt) => {
         // Escape doesn't leave mid-pick, so a run can't be abandoned while its upgrade offer is open.
@@ -140,6 +148,10 @@ const loop = new GameLoop({
         if (game) {
             game.update(dt);
             if (game.isGameOver && !endScreenShown) {
+                statistics.finishRun({
+                    died: !game.player.isAlive,
+                    completed: game.isWorldComplete && game.player.isAlive,
+                });
                 pauseOverlay.hidden = true;
                 pauseButton.hidden = true;
                 audio.playGameOver(game.isWorldComplete);

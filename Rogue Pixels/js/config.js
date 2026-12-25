@@ -81,6 +81,17 @@ export const CONFIG = {
                 f: { name: 'Dagger Tempest', behavior: 'spin', trigger: 'press', damage: 8, cooldown: 16, radius: 34, hits: 10, interval: 0.065, color: 'rgba(255, 255, 255, 0.9)' },
             },
         },
+        warhammer: {
+            name: 'Warhammer',
+            moveset: {
+                m1: { name: 'Overhead Strike', behavior: 'slash', trigger: 'hold', damage: 52, cooldown: 0.82, range: 43, arc: 82, delay: 0.16, duration: 0.2, color: '#c6d4df' },
+                m2: { name: 'Crushing Slam', behavior: 'hammerSlam', trigger: 'press', damage: 88, cooldown: 2.5, radius: 28, delay: 0.3, duration: 0.28, color: '#d2a15c' },
+                q: { name: 'Hammer Charge', behavior: 'dashSlash', trigger: 'press', damage: 68, cooldown: 4.5, distance: 84, duration: 0.3, range: 31, arc: 105, color: '#c6d4df' },
+                e: { name: 'Ground Shockwave', behavior: 'shockwave', trigger: 'press', damage: 54, cooldown: 6, range: 76, arc: 290, duration: 0.32, color: '#c6d4df' },
+                r: { name: 'Sweeping Spin', behavior: 'spin', trigger: 'press', damage: 22, cooldown: 8, radius: 34, hits: 4, interval: 0.2, color: '#c6d4df' },
+                f: { name: 'Titanfall', behavior: 'hammerBlast', trigger: 'press', damage: 145, cooldown: 18, range: 170, radius: 56, delay: 0.62, duration: 0.45, color: '#f4d06f' },
+            },
+        },
     },
 
     // Playstyles change the player's base stats through multipliers (1 = unchanged), and can replace
@@ -109,6 +120,10 @@ export const CONFIG = {
                     q: { name: 'Long Flash Step', distance: 66, arc: 125 },
                     r: { name: 'Measured Flurry', radius: 27, hits: 5, interval: 0.1 },
                 },
+                warhammer: {
+                    m2: { name: 'Measured Quake', behavior: 'hammerBlast', range: 92, radius: 22, damage: 76, delay: 0.22, color: '#80deea' },
+                    e: { name: 'Circle Breaker', behavior: 'spin', radius: 29, hits: 3, interval: 0.28, damage: 20, color: '#80deea' },
+                },
             },
         },
         berserker: {
@@ -131,6 +146,10 @@ export const CONFIG = {
                     m2: { name: 'Rupture', behavior: 'slam', damage: 28, radius: 25, delay: 0.06, duration: 0.16, color: 'rgba(239, 83, 80, 0.85)' },
                     q: { name: 'Raging Step', distance: 72, range: 18 },
                 },
+                warhammer: {
+                    m1: { name: 'Frenzy Swing', behavior: 'spin', damage: 18, cooldown: 0.55, delay: 0, radius: 27, hits: 2, interval: 0.16, color: '#ff7043' },
+                    m2: { name: 'Ravager Charge', behavior: 'dashSlash', trigger: 'press', damage: 78, cooldown: 2.8, distance: 66, duration: 0.22, delay: 0, range: 30, arc: 145, color: '#ff7043' },
+                },
             },
         },
         paladin: {
@@ -152,6 +171,10 @@ export const CONFIG = {
                     q: { name: 'Stunning Step', distance: 46, stunDuration: 0.55 },
                     e: { name: 'Sanctified Blades', radius: 25, hits: 3, interval: 0.2 },
                 },
+                warhammer: {
+                    m2: { name: 'Aegis Stance', behavior: 'guard', trigger: 'press', duration: 1.1, delay: 0, cooldown: 4.5, color: '#ffc928' },
+                    q: { name: 'Consecrated Quake', behavior: 'hammerSlam', damage: 62, radius: 31, delay: 0.25, stunDuration: 0.55, color: '#ffc928' },
+                },
             },
         },
         mage: {
@@ -171,6 +194,10 @@ export const CONFIG = {
                 dualDaggers: {
                     q: { name: 'Arcane Cut', behavior: 'shockwave', range: 58, arc: 90, duration: 0.24, color: 'rgba(179, 136, 255, 0.9)' },
                     r: { name: 'Runed Flurry', behavior: 'blast', range: 112, radius: 26, damage: 34, delay: 0.22, duration: 0.2, color: 'rgba(179, 136, 255, 0.9)' },
+                },
+                warhammer: {
+                    m2: { name: 'Runic Fissure', behavior: 'hammerBlast', range: 122, radius: 24, damage: 78, delay: 0.38, color: '#b388ff' },
+                    q: { name: 'Astral Wave', behavior: 'shockwave', damage: 48, range: 112, arc: 78, duration: 0.42, color: '#b388ff' },
                 },
             },
             elements: {

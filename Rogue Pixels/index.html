@@ -21,9 +21,45 @@
             </div>
             <nav class="title-actions" aria-label="Main menu">
                 <button type="button" id="open-character-select" class="menu-start">Start game</button>
+                <button type="button" id="open-statistics" class="menu-nav-button">Statistics</button>
                 <button type="button" id="open-settings" class="menu-nav-button">Settings</button>
             </nav>
             <p class="title-footer">SELECT YOUR HERO. SURVIVE THE ARENA.</p>
+        </section>
+
+        <section class="menu-screen statistics-screen" data-menu-screen="statistics" hidden>
+            <header class="screen-header">
+                <button type="button" id="statistics-back" class="back-button">Back</button>
+                <div>
+                    <p class="title-eyebrow">YOUR ADVENTURE SO FAR</p>
+                    <h2 class="screen-title">Run statistics</h2>
+                </div>
+                <span class="header-mark" aria-hidden="true">RP</span>
+            </header>
+            <div id="statistics-content" class="statistics-content">
+                <section class="statistics-section" aria-labelledby="lifetime-title">
+                    <header class="statistics-section-header">
+                        <div>
+                            <p class="preview-eyebrow">ALL-TIME RECORD</p>
+                            <h3 id="lifetime-title">Lifetime</h3>
+                        </div>
+                        <span class="statistics-section-mark" aria-hidden="true">01</span>
+                    </header>
+                    <p class="statistics-note">Completed runs are full world clears; defeats are tracked separately.</p>
+                    <div id="lifetime-statistics" class="statistics-grid"></div>
+                </section>
+                <section class="statistics-section" aria-labelledby="run-section-title">
+                    <header class="statistics-section-header">
+                        <div>
+                            <p class="preview-eyebrow">A SINGLE DESCENT</p>
+                            <h3 id="run-section-title">Last run</h3>
+                        </div>
+                        <span id="run-result" class="run-result"></span>
+                    </header>
+                    <p id="run-empty" class="statistics-empty">Complete a run to see its statistics here.</p>
+                    <div id="run-statistics" class="statistics-grid run-statistics-grid" hidden></div>
+                </section>
+            </div>
         </section>
 
         <section class="menu-screen selection-screen" data-menu-screen="selection" hidden>

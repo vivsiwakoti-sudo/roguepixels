@@ -503,6 +503,31 @@ export class Burst {
     }
 }
 
+export class HammerBurst extends Burst {
+    render(ctx) {
+        super.render(ctx);
+        if (!this.landed) return;
+
+        const progress = Math.min(1, (this.age - this.delay) / this.duration);
+        const reach = Math.max(4, Math.round(Math.min(this.radius * 0.32, 18)));
+        ctx.save();
+        ctx.globalAlpha = 1 - progress;
+        ctx.fillStyle = this.color;
+        for (let ray = 0; ray < 8; ray++) {
+            const angle = ray * Math.PI / 4;
+            for (let step = 1; step <= 4; step++) {
+                const distance = reach * step / 4;
+                const x = Math.round(this.center.x + Math.cos(angle) * distance);
+                const y = Math.round(this.center.y + Math.sin(angle) * distance);
+                ctx.fillRect(x, y, step % 2 === 0 ? 2 : 1, 2);
+            }
+        }
+        ctx.fillStyle = '#fff4cf';
+        ctx.fillRect(Math.round(this.center.x) - 1, Math.round(this.center.y) - 1, 3, 3);
+        ctx.restore();
+    }
+}
+
 // Sector that grows from origin to `range`. Each enemy is hit once, when the wavefront reaches it.
 export class Shockwave {
     constructor({ origin, dir, range, arc, damage, duration, color, onHit }) {

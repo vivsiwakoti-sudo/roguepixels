@@ -133,6 +133,121 @@ function renderBow(ctx, color, visualState) {
     }
 }
 
+function renderWarhammer(ctx, visualState) {
+    const attack = visualState.attack;
+    const style = visualState.playstyle;
+    const palette = {
+        Balanced: { iron: '#8798a6', edge: '#e6edf0', trim: '#69cce0' },
+        Berserker: { iron: '#71404a', edge: '#e9a17a', trim: '#ff6049' },
+        Paladin: { iron: '#a78b42', edge: '#fff1b5', trim: '#ffd45a' },
+        Mage: { iron: '#544a88', edge: '#d8c3ff', trim: '#b388ff' },
+    }[style] ?? { iron: '#8798a6', edge: '#e6edf0', trim: '#69cce0' };
+    const age = visualState.animationTime ?? 0;
+    const bob = Math.sin(age * (visualState.isMoving ? 14 : 3)) * (visualState.isMoving ? 1.1 : 0.45);
+    const progress = attack
+        ? clamp((elapsed(attack) - (attack.delay ?? 0)) / Math.max(0.001, attack.duration), 0, 1)
+        : 0;
+    let swing = Math.sin(age * 2.5) * 0.035;
+
+    if (attack?.behavior === 'guard') swing = -0.8;
+    else if (attack?.behavior === 'spin') swing = progress * Math.PI * 2;
+    else if (attack?.slot === 'q') swing = -0.35 + progress * 0.7;
+    else if (attack?.slot === 'e') swing = Math.sin(progress * Math.PI * 4) * 0.22;
+    else if (attack?.slot === 'r') swing = progress * Math.PI * 2;
+    else if (attack?.slot === 'f') swing = -2.5 + progress * 3;
+    else if (attack?.slot === 'm2') swing = -2.1 + progress * 2.6;
+    else if (attack) swing = -1.5 + progress * 1.8;
+
+    if (style === 'Berserker' && attack) swing *= 1.2;
+    if (style === 'Paladin' && attack?.behavior !== 'guard') swing *= 0.82;
+    if (style === 'Mage') swing += Math.sin(age * 4) * 0.08;
+
+    ctx.translate(0, bob + (attack ? -Math.sin(progress * Math.PI) * 2 : 0));
+    ctx.rotate(swing);
+
+    ctx.fillStyle = '#211a1c';
+    ctx.fillRect(-5, -2, 25, 5);
+    ctx.fillStyle = '#68452f';
+    ctx.fillRect(-4, -1, 22, 3);
+    ctx.fillStyle = '#c5a36c';
+    ctx.fillRect(0, -1, 2, 1);
+    ctx.fillRect(7, -1, 2, 1);
+    ctx.fillRect(14, -1, 2, 1);
+
+    ctx.fillStyle = '#25212a';
+    ctx.fillRect(12, -9, 11, 18);
+    ctx.fillRect(10, -6, 15, 12);
+    ctx.fillStyle = palette.iron;
+    ctx.fillRect(14, -7, 7, 14);
+    ctx.fillRect(12, -5, 11, 10);
+    ctx.fillStyle = palette.edge;
+    ctx.fillRect(15, -6, 2, 4);
+    ctx.fillRect(13, -4, 2, 8);
+    ctx.fillStyle = palette.trim;
+    ctx.fillRect(17, -2, 4, 4);
+    ctx.fillRect(14, -1, 3, 2);
+
+    if (style === 'Berserker') {
+        ctx.fillStyle = '#ff7043';
+        ctx.fillRect(22, -7, 2, 3);
+        ctx.fillRect(22, 4, 2, 3);
+    } else if (style === 'Mage') {
+        ctx.fillStyle = '#f3e5ff';
+        ctx.fillRect(17, -1, 2, 2);
+        ctx.fillRect(23, -3, 2, 2);
+    } else if (style === 'Paladin') {
+        ctx.fillStyle = '#fff8d8';
+        ctx.fillRect(16, -1, 7, 2);
+        ctx.fillRect(18, -4, 2, 8);
+    } else {
+        ctx.fillStyle = '#f1fbff';
+        ctx.fillRect(15, -5, 2, 2);
+        ctx.fillRect(20, 3, 2, 2);
+    }
+}
+
+function renderWarhammerStyleEffect(ctx, center, visualState) {
+    const attack = visualState.attack;
+    if (!attack) return;
+    const progress = attack.progress;
+    const pulse = Math.sin(progress * Math.PI);
+    const color = {
+        Balanced: '#69cce0',
+        Berserker: '#ff6049',
+        Paladin: '#ffd45a',
+        Mage: '#b388ff',
+    }[visualState.playstyle] ?? '#69cce0';
+
+    ctx.save();
+    ctx.translate(Math.round(center.x), Math.round(center.y));
+    ctx.globalAlpha = 0.35 + pulse * 0.55;
+    ctx.fillStyle = color;
+    if (visualState.playstyle === 'Mage') {
+        for (let index = 0; index < 4; index++) {
+            const angle = progress * Math.PI * 2 + index * Math.PI / 2;
+            ctx.fillRect(Math.round(Math.cos(angle) * 13) - 1, Math.round(Math.sin(angle) * 13) - 1, 3, 3);
+        }
+    } else if (visualState.playstyle === 'Berserker') {
+        ctx.fillRect(-10 - Math.round(pulse * 3), -5, 3, 2);
+        ctx.fillRect(8 + Math.round(pulse * 3), 3, 2, 3);
+        ctx.fillRect(-3, 10 + Math.round(pulse * 2), 3, 2);
+    } else if (visualState.playstyle === 'Paladin') {
+        ctx.fillRect(-2, -12, 4, 2);
+        ctx.fillRect(-8, -6, 2, 4);
+        ctx.fillRect(6, 3, 2, 4);
+        if (attack.behavior === 'guard') {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(-10, -10, 20, 20);
+        }
+    } else {
+        ctx.fillRect(-9, 4, 3, 2);
+        ctx.fillRect(7, -8, 2, 3);
+        ctx.fillRect(4, 8, 3, 2);
+    }
+    ctx.restore();
+}
+
 function drawDagger(ctx, color) {
     ctx.fillStyle = '#101820';
     ctx.fillRect(-6, -2, 8, 5);
@@ -412,11 +527,12 @@ export function renderWeapon(ctx, player, visualState) {
     ctx.rotate(angle);
     if (visualState.name === 'Sword') renderSword(ctx, visualState.color, attack, visualState.playstyle);
     else if (visualState.name === 'Bow') renderBow(ctx, visualState.color, visualState);
+    else if (visualState.name === 'Warhammer') renderWarhammer(ctx, visualState);
     ctx.restore();
     if (visualState.name === 'Sword') renderSwordSweep(ctx, renderCenter, { x: aimX, y: aimY }, visualState);
     else if (visualState.name === 'Dual Daggers') {
         renderDualDaggers(ctx, { x: aimX, y: aimY }, visualState, renderCenter);
         renderDaggerEffects(ctx, renderCenter, { x: aimX, y: aimY }, visualState);
-    }
+    } else if (visualState.name === 'Warhammer') renderWarhammerStyleEffect(ctx, renderCenter, visualState);
     renderAbilityMotif(ctx, renderCenter, visualState.color, visualState);
 }

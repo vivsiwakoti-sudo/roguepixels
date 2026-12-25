@@ -1,6 +1,6 @@
 // Options are built with createElement and textContent, like the HUD, so config strings are never parsed as HTML.
 export class Menu {
-    constructor(root, config, onStart) {
+    constructor(root, config, onStart, onShowStatistics) {
         this.root = root;
         this.onStart = onStart;
         this.groups = {
@@ -19,6 +19,11 @@ export class Menu {
         root.querySelector('#start-run').addEventListener('click', () => this.onStart({ ...this.selection }));
         root.querySelector('#open-character-select').addEventListener('click', () => this.showScreen('selection'));
         root.querySelector('#open-settings').addEventListener('click', () => this.showScreen('settings'));
+        root.querySelector('#open-statistics').addEventListener('click', () => {
+            this.showScreen('statistics');
+            onShowStatistics();
+        });
+        root.querySelector('#statistics-back').addEventListener('click', () => this.showScreen('home'));
         root.querySelector('#back-to-title').addEventListener('click', () => this.showScreen('home'));
         root.querySelector('#settings-back').addEventListener('click', () => this.showScreen('home'));
         root.querySelector('#settings-save').addEventListener('click', () => this.showScreen('home'));

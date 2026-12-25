@@ -8,7 +8,7 @@ import { computeModifiers, pickUpgradeChoices } from './upgrades/upgrades.js';
 const LOW_HEALTH_THRESHOLD = 0.25;
 
 export class Game {
-    constructor({ config, loadout, display, input, hud, upgradeScreen, audio = null, worldId = 1 }) {
+    constructor({ config, loadout, display, input, hud, upgradeScreen, audio = null, statistics = null, worldId = 1 }) {
         this.config = config;
         this.world = config.worlds.find((world) => world.id === worldId);
         if (!this.world) throw new Error(`Unknown world "${worldId}"`);
@@ -18,12 +18,22 @@ export class Game {
         this.hud = hud;
         this.upgradeScreen = upgradeScreen;
         this.audio = audio;
+        this.statistics = statistics;
 
         this.camera = new Camera();
         // Position is set by loadStage. Upgrades are applied from loadout values, so they never compound.
         this.player = new Player({ ...loadout.player, x: 0, y: 0 });
-        this.player.onDamage = (kind) => this.audio?.playPlayerHit(kind);
+        this.player.onDamage = ({ kind, damageReceived }) => {
+            this.audio?.playPlayerHit(kind);
+            this.statistics?.recordDamageReceived(damageReceived);
+        };
         this.weapon = new Weapon(loadout.weapon, config.controls.weaponSlots, audio, loadout.playstyle.name);
+        this.statistics?.startRun({
+            weapon: loadout.weapon.name,
+            playstyle: loadout.playstyle.name,
+            worldId: this.world.id,
+            worldName: this.world.name,
+        });
 
         this.ownedUpgrades = []; // ids, in pick order. Lives as long as this Game, so it resets on death and new runs.
         this.isChoosingUpgrade = false;
@@ -44,7 +54,8 @@ export class Game {
         this.arena = arena;
         this.enemies = enemies;
         for (const enemy of enemies) {
-            enemy.onDamage = ({ type }) => {
+            enemy.onDamage = ({ type, damageDealt }) => {
+                this.statistics?.recordDamageDealt(damageDealt);
                 if (type === 'critical') this.audio?.playCriticalHit();
                 else if (type !== 'burn' && type !== 'poison') this.audio?.playEnemyHit(enemy.typeId);
             };
@@ -57,6 +68,7 @@ export class Game {
         this.camera.follow(this.player, this.display.width, this.display.height, this.arena);
         this.hud.setStage(this.world.name, stage);
         this.hud.setRemainingEnemies(enemies.length);
+        if (stage > 0) this.statistics?.recordStage(stage, this.world.id, this.world.name);
     }
 
     completeStage() {
@@ -120,6 +132,7 @@ export class Game {
 
     update(dt) {
         if (this.isPaused) return;
+        if (!this.isGameOver) this.statistics?.advanceTime(dt);
         this.visualTime += dt;
         this.updateDyingEnemies(dt);
         this.player.updateDeathAnimation(dt);
@@ -178,6 +191,7 @@ export class Game {
         for (const enemy of this.enemies) {
             if (enemy.isAlive) alive.push(enemy);
             else {
+                this.statistics?.recordEnemyDefeated(enemy.boss !== null);
                 this.audio?.playEnemyDeath(enemy.typeId, enemy.boss !== null);
                 this.dyingEnemies.push(enemy);
             }

@@ -204,7 +204,7 @@ export class Weapon {
                 };
                 onHit(enemy, damageDealt);
                 if (damageDealt <= 0) return;
-                this.audio?.playImpact(this.name === 'Sword' ? 'melee' : 'ranged');
+                this.audio?.playImpact(this.name === 'Sword' || this.name === 'Warhammer' ? 'melee' : 'ranged');
                 if (enemy.burnTimer > previousStatuses.burn) this.audio?.playStatus('burn');
                 if (enemy.freezeTimer > previousStatuses.freeze) this.audio?.playStatus('freeze');
                 if (enemy.poisonTimer > previousStatuses.poison) this.audio?.playStatus('poison');
