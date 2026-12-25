@@ -5,6 +5,8 @@ import { normalize } from './weapons/geometry.js';
 import { Weapon } from './weapons/weapon.js';
 import { computeModifiers, pickUpgradeChoices } from './upgrades/upgrades.js';
 
+const LOW_HEALTH_THRESHOLD = 0.25;
+
 export class Game {
     constructor({ config, loadout, display, input, hud, upgradeScreen, audio = null, worldId = 1 }) {
         this.config = config;
@@ -29,6 +31,7 @@ export class Game {
         this.isWorldComplete = false;
         this.transitionTimer = 0;
         this.pendingStage = null;
+        this.visualTime = 0;
 
         this.loadStage(0);
         this.openUpgradeOffers(config.upgradeSchedule.startingUpgrades, () => this.beginStageTransition(1));
@@ -109,6 +112,7 @@ export class Game {
     }
 
     update(dt) {
+        this.visualTime += dt;
         this.updateDyingEnemies(dt);
         this.player.updateDeathAnimation(dt);
         if (this.isGameOver || this.transitionTimer > 0 || this.isChoosingUpgrade) {
@@ -235,6 +239,30 @@ export class Game {
             ctx.textBaseline = 'middle';
             ctx.fillText(`${this.world.name} - Stage ${this.pendingStage}`, width / 2, height / 2);
         }
+        this.renderLowHealthIndicator(ctx, width, height);
+    }
+
+    renderLowHealthIndicator(ctx, width, height) {
+        if (!this.player.isAlive || this.player.health / this.player.maxHealth > LOW_HEALTH_THRESHOLD) return;
+
+        const pulse = (Math.sin(this.visualTime * Math.PI * 5) + 1) / 2;
+        const sweepY = (this.visualTime % 1.4) / 1.4 * height;
+        ctx.save();
+        ctx.fillStyle = '#b71c1c';
+        ctx.globalAlpha = 0.07 + pulse * 0.1;
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.globalAlpha = 0.3 + pulse * 0.4;
+        const borderSize = 8 + Math.round(pulse * 4);
+        ctx.fillRect(0, 0, width, borderSize);
+        ctx.fillRect(0, height - borderSize, width, borderSize);
+        ctx.fillRect(0, 0, borderSize, height);
+        ctx.fillRect(width - borderSize, 0, borderSize, height);
+
+        ctx.globalAlpha = 0.14 + pulse * 0.18;
+        ctx.fillRect(0, Math.round(sweepY), width, 2);
+        ctx.fillRect(0, Math.round(sweepY) + 3, width, 1);
+        ctx.restore();
     }
 }
 

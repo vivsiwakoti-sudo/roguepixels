@@ -80,6 +80,9 @@ export class Weapon {
                     attackName: attack.name,
                     delay: attack.delay,
                     duration: attack.actionDuration,
+                    totalDuration: attack.totalDuration,
+                    range: attack.range,
+                    arc: attack.arc,
                 }
                 : null,
         };
@@ -162,10 +165,13 @@ export class Weapon {
             age: 0,
             delay: slot.attack.delay ?? 0,
             actionDuration,
-            duration: Math.max(0.16, (slot.attack.delay ?? 0) + actionDuration),
+            totalDuration: Math.max(0.16, (slot.attack.delay ?? 0) + actionDuration),
             behavior: slot.attack.behavior,
             name: slot.attack.name,
+            range: slot.attack.range,
+            arc: slot.attack.arc,
         };
+        this.visualAttack.duration = this.visualAttack.totalDuration;
         const effects = BEHAVIORS[slot.attack.behavior](slot.attack, { ...ctx, charge });
         for (const effect of effects) {
             if (typeof effect.onHit !== 'function') continue;
