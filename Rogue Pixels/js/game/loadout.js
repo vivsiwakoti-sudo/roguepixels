@@ -8,6 +8,7 @@ import { scaleAttack } from './weapons/scaling.js';
 const PLAYER_STATS = ['maxHealth', 'speed', 'attackDamage', 'attackSpeed', 'resistance'];
 const ATTACK_RANGE_KEYS = ['range', 'radius', 'distance', 'maxDistance', 'explosionRadius', 'strikeRadius'];
 const SWORD_RANGE_MULTIPLIER = 1.5;
+const DAGGER_RANGE_MULTIPLIER = 1.75;
 
 export function resolveLoadout(config, weaponId, playstyleId) {
     const weapon = config.weapons[weaponId];
@@ -16,7 +17,8 @@ export function resolveLoadout(config, weaponId, playstyleId) {
     if (!playstyle) throw new Error(`Unknown playstyle "${playstyleId}"`);
 
     const multiplier = (stat) => playstyle.stats?.[stat] ?? 1;
-    const rangeMultiplier = weaponId === 'sword' ? SWORD_RANGE_MULTIPLIER : 1;
+    const rangeMultiplier = weaponId === 'sword' ? SWORD_RANGE_MULTIPLIER
+        : weaponId === 'dualDaggers' ? DAGGER_RANGE_MULTIPLIER : 1;
     validatePlaystyle(config, playstyleId, playstyle);
 
     const player = { ...config.player };
@@ -34,7 +36,7 @@ export function resolveLoadout(config, weaponId, playstyleId) {
     const overrides = playstyle.abilities?.[weaponId] ?? {};
     const resolveMoveset = (base, changes) => Object.fromEntries(SLOTS.map((slot) => {
         const attack = resolveAttack(base[slot], changes[slot], slot, multiplier, playstyle.cooldownMultiplier ?? 1);
-        if (slot !== 'm1') {
+        if (weaponId === 'dualDaggers' || slot !== 'm1') {
             for (const key of ATTACK_RANGE_KEYS) {
                 if (typeof attack[key] === 'number') attack[key] *= rangeMultiplier;
             }

@@ -178,13 +178,20 @@ function renderDualDaggers(ctx, direction, visualState, center) {
             const isSlashing = attack.side === side;
             swing = isSlashing ? side * (-0.95 + progress * 1.9) : side * 0.24;
             reach = isSlashing ? Math.sin(progress * Math.PI) * 3 : 0;
+        } else if (attack?.behavior === 'daggerCrosscut') {
+            const phase = progress < 0.5 ? progress * 2 : (progress - 0.5) * 2;
+            swing = side * (progress < 0.5 ? -0.9 + phase * 0.5 : -0.4 + phase * 1.3);
+            reach = Math.sin(progress * Math.PI) * 3;
+        } else if (attack?.behavior === 'daggerStep') {
+            swing = side * (progress < 0.58 ? 0.45 : -0.8 + (progress - 0.58) * 1.9);
+            reach = Math.max(0, progress - 0.58) * 7;
         } else if (attack?.slot === 'm2') {
             swing = side * (1.05 - progress * 2.1);
             reach = Math.sin(progress * Math.PI) * 2;
         } else if (attack?.behavior === 'dashSlash') {
             swing = side * (0.48 - progress * 0.96);
             reach = Math.sin(progress * Math.PI) * 4;
-        } else if (attack?.behavior === 'spin') {
+        } else if (attack?.behavior === 'spin' || attack?.behavior === 'daggerOrbit') {
             swing = side * (progress * Math.PI * (attack.slot === 'f' ? 6 : 2));
         } else if (attack?.behavior === 'flurry') {
             const strike = Math.floor(progress * (attack.hits ?? 6));
@@ -232,10 +239,11 @@ function renderDaggerEffects(ctx, center, direction, visualState) {
     ctx.globalAlpha = alpha;
     ctx.fillStyle = color;
 
-    if (attack.behavior === 'spin' || attack.behavior === 'flurry') {
+    if (attack.behavior === 'spin' || attack.behavior === 'flurry' || attack.behavior === 'daggerOrbit') {
         const blades = attack.behavior === 'flurry' ? 3 : 2;
+        const turns = attack.behavior === 'daggerOrbit' ? 2 : attack.behavior === 'flurry' ? 8 : 4;
         for (let index = 0; index < blades; index++) {
-            const angle = baseAngle + progress * Math.PI * (attack.behavior === 'flurry' ? 8 : 4)
+            const angle = baseAngle + progress * Math.PI * turns
                 + index * Math.PI * 2 / blades;
             ctx.save();
             ctx.rotate(angle);
@@ -245,6 +253,24 @@ function renderDaggerEffects(ctx, center, direction, visualState) {
             ctx.restore();
             ctx.fillStyle = color;
         }
+    } else if (attack.behavior === 'daggerCrosscut') {
+        const halfCross = arc * 0.22;
+        for (const offset of [-halfCross, halfCross]) {
+            ctx.save();
+            ctx.rotate(baseAngle + offset);
+            ctx.fillRect(5, -2, radius, 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(8, -1, Math.max(2, radius - 4), 1);
+            ctx.restore();
+            ctx.fillStyle = color;
+        }
+    } else if (attack.behavior === 'daggerStep') {
+        ctx.save();
+        ctx.rotate(baseAngle);
+        const dashProgress = Math.min(1, progress / 0.58);
+        ctx.globalAlpha *= 1 - dashProgress;
+        ctx.fillRect(-radius * dashProgress, -2, radius * dashProgress, 4);
+        ctx.restore();
     } else if (attack.behavior === 'slam') {
         const phase = progress * Math.PI * 2;
         for (let index = 0; index < 4; index++) {

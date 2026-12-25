@@ -1,5 +1,5 @@
 import { moveWithCollision } from '../../engine/collision.js';
-import { circleHitsRect, damageEnemies, degToRad, sectorHitsRect } from './geometry.js';
+import { circleHitsRect, damageEnemies, degToRad, rotate, sectorHitsRect } from './geometry.js';
 
 // Live attack effects. Each one has update(dt, world), render(ctx) and a `done` flag.
 // world = { enemies, arena, spawn(effect) } is provided by Game each frame.
@@ -173,6 +173,114 @@ export class DashSlash {
     }
 }
 
+// Two separately timed cuts sweep across intersecting angles and can each hit once.
+export class DaggerCrosscut {
+    constructor({ origin, dir, range, arc, damage, delay = 0, duration, color, onHit }) {
+        this.onHit = onHit;
+        this.origin = origin;
+        this.range = range;
+        this.arc = arc;
+        this.damage = damage;
+        this.delay = delay;
+        this.duration = duration;
+        this.color = color;
+        this.strikes = [
+            { dir: rotate(dir, -degToRad(arc * 0.22)), at: delay + duration * 0.2, hit: new Set() },
+            { dir: rotate(dir, degToRad(arc * 0.22)), at: delay + duration * 0.65, hit: new Set() },
+        ];
+        this.age = 0;
+        this.done = false;
+    }
+
+    update(dt, world) {
+        this.age += dt;
+        for (const strike of this.strikes) {
+            if (strike.landed || this.age < strike.at) continue;
+            strike.landed = true;
+            damageEnemies(world.enemies, strike.hit, this.damage,
+                (enemy) => sectorHitsRect(this.origin, strike.dir, this.range, this.arc * 0.72, enemy),
+                this.onHit, this.origin);
+        }
+        if (this.age >= this.delay + this.duration) this.done = true;
+    }
+
+    render(ctx) {
+        ctx.save();
+        ctx.translate(this.origin.x, this.origin.y);
+        for (const [index, strike] of this.strikes.entries()) {
+            const angle = Math.atan2(strike.dir.y, strike.dir.x);
+            const progress = Math.max(0, Math.min(1, (this.age - strike.at) / this.duration));
+            ctx.save();
+            ctx.rotate(angle);
+            ctx.globalAlpha = strike.landed ? 1 - progress : 0.3;
+            ctx.strokeStyle = index === 0 ? '#ffffff' : this.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(5, -3);
+            ctx.lineTo(this.range, 3);
+            ctx.stroke();
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+}
+
+// Dashes through space, then lands one focused cut at the endpoint.
+export class DaggerStep {
+    constructor({ player, dir, distance, dashDuration, slashDuration, range, arc, damage, color, onHit }) {
+        this.onHit = onHit;
+        this.player = player;
+        this.dir = dir;
+        this.distance = distance;
+        this.dashDuration = dashDuration;
+        this.slashDuration = slashDuration;
+        this.range = range;
+        this.arc = arc;
+        this.damage = damage;
+        this.color = color;
+        this.age = 0;
+        this.landed = false;
+        this.done = false;
+    }
+
+    update(dt, world) {
+        const step = Math.max(0, Math.min(dt, this.dashDuration - this.age));
+        if (step > 0) {
+            const distance = this.distance * step / this.dashDuration;
+            moveWithCollision(this.player, this.dir.x * distance, this.dir.y * distance, world.enemies);
+            world.arena.clamp(this.player);
+        }
+        this.age += dt;
+        if (!this.landed && this.age >= this.dashDuration) {
+            this.landed = true;
+            const origin = this.player.center;
+            damageEnemies(world.enemies, new Set(), this.damage,
+                (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy), this.onHit, origin);
+        }
+        if (this.age >= this.dashDuration + this.slashDuration) this.done = true;
+    }
+
+    render(ctx) {
+        const center = this.player.center;
+        const dashProgress = Math.min(1, this.age / this.dashDuration);
+        ctx.save();
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.65 * (1 - dashProgress);
+        ctx.beginPath();
+        ctx.moveTo(center.x - this.dir.x * this.distance * dashProgress,
+            center.y - this.dir.y * this.distance * dashProgress);
+        ctx.lineTo(center.x, center.y);
+        ctx.stroke();
+        if (this.landed) {
+            ctx.globalAlpha = Math.max(0, 1 - (this.age - this.dashDuration) / this.slashDuration);
+            ctx.fillStyle = this.color;
+            fillSector(ctx, center, this.dir, this.range, this.arc);
+        }
+        ctx.restore();
+    }
+}
+
 // Spins two blades around the player. Each tick hits everything in the radius once.
 export class Spin {
     constructor({ player, damage, radius, hits, interval, color, onHit }) {
@@ -226,6 +334,65 @@ export class Spin {
             const tipX = Math.round(x + Math.cos(angle + offset) * this.radius);
             const tipY = Math.round(y + Math.sin(angle + offset) * this.radius);
             ctx.fillRect(tipX - 1, tipY - 1, 3, 3);
+        }
+        ctx.restore();
+    }
+}
+
+// The daggers orbit the player and only hit near each blade, rather than filling the whole radius.
+export class DaggerOrbit {
+    constructor({ player, damage, radius, hits, interval, color, onHit }) {
+        this.onHit = onHit;
+        this.player = player;
+        this.damage = damage;
+        this.radius = radius;
+        this.hits = hits;
+        this.interval = interval;
+        this.color = color;
+        this.age = 0;
+        this.ticks = 0;
+        this.bladeAngle = 0;
+        this.lifetime = (hits - 1) * interval + SPIN_VISUAL_TAIL;
+        this.done = false;
+    }
+
+    update(dt, world) {
+        this.age += dt;
+        while (this.ticks < this.hits && this.age >= this.ticks * this.interval) {
+            this.bladeAngle = this.ticks * Math.PI * 2 / this.hits;
+            this.ticks += 1;
+            const center = this.player.center;
+            const bladeRadius = this.radius * 0.72;
+            const hitRadius = Math.max(4, this.radius * 0.2);
+            for (const offset of [0, Math.PI]) {
+                const blade = {
+                    x: center.x + Math.cos(this.bladeAngle + offset) * bladeRadius,
+                    y: center.y + Math.sin(this.bladeAngle + offset) * bladeRadius,
+                };
+                damageEnemies(world.enemies, new Set(), this.damage,
+                    (enemy) => circleHitsRect(blade, hitRadius, enemy), this.onHit, center);
+            }
+        }
+        if (this.age >= this.lifetime) this.done = true;
+    }
+
+    render(ctx) {
+        const center = this.player.center;
+        const angle = this.age / this.lifetime * Math.PI * 2;
+        ctx.save();
+        ctx.globalAlpha = 0.8 * Math.max(0, 1 - this.age / this.lifetime);
+        for (const offset of [0, Math.PI]) {
+            const bladeAngle = angle + offset;
+            const x = center.x + Math.cos(bladeAngle) * this.radius * 0.72;
+            const y = center.y + Math.sin(bladeAngle) * this.radius * 0.72;
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(center.x, center.y);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
         }
         ctx.restore();
     }

@@ -4,6 +4,7 @@ import { scaleAttack } from './scaling.js';
 function visualDuration(attack) {
     if (attack.behavior === 'spin') return (attack.hits - 1) * attack.interval + 0.15;
     if (attack.behavior === 'flurry') return (attack.hits - 1) * attack.interval + 0.14;
+    if (attack.behavior === 'daggerOrbit') return (attack.hits - 1) * attack.interval + 0.15;
     if (attack.behavior === 'guard' || attack.behavior === 'rain') return 0.36;
     return attack.duration ?? 0.18;
 }

@@ -28,6 +28,7 @@ export class Game {
         this.ownedUpgrades = []; // ids, in pick order. Lives as long as this Game, so it resets on death and new runs.
         this.isChoosingUpgrade = false;
         this.isGameOver = false;
+        this.isPaused = false;
         this.isWorldComplete = false;
         this.transitionTimer = 0;
         this.pendingStage = null;
@@ -111,7 +112,14 @@ export class Game {
         });
     }
 
+    setPaused(paused) {
+        if (this.isGameOver) return false;
+        this.isPaused = Boolean(paused);
+        return this.isPaused;
+    }
+
     update(dt) {
+        if (this.isPaused) return;
         this.visualTime += dt;
         this.updateDyingEnemies(dt);
         this.player.updateDeathAnimation(dt);

@@ -1,4 +1,7 @@
-import { Aegis, ArcSlash, Burst, DaggerFlurry, DashSlash, RainOfArrows, Shockwave, Spin } from './effects.js';
+import {
+    Aegis, ArcSlash, Burst, DaggerCrosscut, DaggerFlurry, DaggerOrbit, DaggerStep, DashSlash,
+    RainOfArrows, Shockwave, Spin,
+} from './effects.js';
 import { Projectile } from './projectile.js';
 import { degToRad, rotate } from './geometry.js';
 
@@ -60,6 +63,20 @@ export const BEHAVIORS = {
         }),
     ],
 
+    daggerCrosscut: (attack, { player, dir }) => [
+        new DaggerCrosscut({
+            onHit: hitEffect(attack, player),
+            origin: player.center,
+            dir,
+            range: attack.range,
+            arc: attack.arc,
+            damage: attack.damage,
+            delay: attack.delay,
+            duration: attack.duration,
+            color: attack.color,
+        }),
+    ],
+
     dashSlash: (attack, { player, dir }) => {
         player.lockMovement(attack.duration);
         return [
@@ -77,8 +94,38 @@ export const BEHAVIORS = {
         ];
     },
 
+    daggerStep: (attack, { player, dir }) => {
+        player.lockMovement(attack.duration);
+        return [
+            new DaggerStep({
+                onHit: hitEffect(attack, player),
+                player,
+                dir,
+                distance: attack.distance,
+                dashDuration: attack.dashDuration,
+                slashDuration: attack.duration - attack.dashDuration,
+                range: attack.range,
+                arc: attack.arc,
+                damage: attack.damage,
+                color: attack.color,
+            }),
+        ];
+    },
+
     spin: (attack, { player }) => [
         new Spin({
+            onHit: hitEffect(attack, player),
+            player,
+            damage: attack.damage,
+            radius: attack.radius,
+            hits: attack.hits,
+            interval: attack.interval,
+            color: attack.color,
+        }),
+    ],
+
+    daggerOrbit: (attack, { player }) => [
+        new DaggerOrbit({
             onHit: hitEffect(attack, player),
             player,
             damage: attack.damage,

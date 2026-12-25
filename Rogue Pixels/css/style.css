@@ -199,6 +199,55 @@ body {
     color: #ffab91;
 }
 
+#pause-toggle,
+#resume-game {
+    padding: 7px 12px;
+    border: 2px solid #a5eaff;
+    background: #1b1b1b;
+    color: #fff;
+    font: bold 12px monospace;
+    cursor: pointer;
+}
+
+#pause-toggle {
+    position: fixed;
+    top: 12px;
+    right: 100px;
+    z-index: 31;
+}
+
+#audio-settings[open] + #pause-toggle {
+    top: 82px;
+    right: 12px;
+}
+
+#pause-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    font-family: monospace;
+}
+
+.pause-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 28px 38px;
+    border: 2px solid #718084;
+    background: #101820;
+}
+
+.pause-panel h1 {
+    font-size: 28px;
+    text-transform: uppercase;
+}
+
 .hud-label {
     font-weight: bold;
 }

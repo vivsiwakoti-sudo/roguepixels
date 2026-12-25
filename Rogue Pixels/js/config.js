@@ -74,9 +74,9 @@ export const CONFIG = {
             name: 'Dual Daggers',
             moveset: {
                 m1: { name: 'Twin Flick', behavior: 'slash', trigger: 'hold', damage: 9, cooldown: 0.18, range: 13, arc: 100, duration: 0.07, color: 'rgba(230, 245, 255, 0.75)' },
-                m2: { name: 'Crosscut', behavior: 'slash', trigger: 'press', damage: 24, cooldown: 0.85, range: 18, arc: 150, delay: 0.05, duration: 0.14, color: 'rgba(255, 255, 255, 0.85)' },
-                q: { name: 'Flash Step', behavior: 'dashSlash', trigger: 'press', damage: 18, cooldown: 2.4, range: 15, arc: 110, distance: 54, duration: 0.16, color: 'rgba(129, 212, 250, 0.8)' },
-                e: { name: 'Whirling Blades', behavior: 'spin', trigger: 'press', damage: 7, cooldown: 4.5, radius: 19, hits: 4, interval: 0.15, color: 'rgba(220, 235, 245, 0.8)' },
+                m2: { name: 'Crosscut', behavior: 'daggerCrosscut', trigger: 'press', damage: 13, cooldown: 0.9, range: 18, arc: 150, delay: 0.04, duration: 0.18, color: 'rgba(255, 255, 255, 0.85)' },
+                q: { name: 'Flash Step', behavior: 'daggerStep', trigger: 'press', damage: 18, cooldown: 2.4, range: 15, arc: 110, distance: 54, dashDuration: 0.14, duration: 0.24, color: 'rgba(129, 212, 250, 0.8)' },
+                e: { name: 'Orbiting Blades', behavior: 'daggerOrbit', trigger: 'press', damage: 8, cooldown: 4.5, radius: 19, hits: 4, interval: 0.14, color: 'rgba(220, 235, 245, 0.8)' },
                 r: { name: 'Twin Flurry', behavior: 'flurry', trigger: 'press', damage: 6, cooldown: 6.5, radius: 22, hits: 6, interval: 0.075, color: 'rgba(200, 225, 255, 0.85)' },
                 f: { name: 'Dagger Tempest', behavior: 'spin', trigger: 'press', damage: 8, cooldown: 16, radius: 34, hits: 10, interval: 0.065, color: 'rgba(255, 255, 255, 0.9)' },
             },

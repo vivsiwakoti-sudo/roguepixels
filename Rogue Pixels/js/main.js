@@ -21,6 +21,19 @@ const upgradeScreen = new UpgradeScreen(document.getElementById('upgrade-overlay
 let game = null; // one Game per run; null while the menu is open
 let lastRun = null;
 let endScreenShown = false;
+const pauseButton = document.getElementById('pause-toggle');
+const pauseOverlay = document.getElementById('pause-overlay');
+const resumeButton = document.getElementById('resume-game');
+
+function setPaused(paused) {
+    if (!game || game.isGameOver) return;
+    game.setPaused(paused);
+    pauseOverlay.hidden = !game.isPaused;
+    pauseButton.textContent = game.isPaused ? 'Resume' : 'Pause';
+    pauseButton.setAttribute('aria-pressed', String(game.isPaused));
+    input.pressed.clear();
+    input.flush();
+}
 
 function startRun({ weapon, playstyle }) {
     audio.unlock();
@@ -37,9 +50,14 @@ function startRun({ weapon, playstyle }) {
         audio,
     });
     endScreen.hide();
+    pauseOverlay.hidden = true;
+    pauseButton.hidden = false;
+    pauseButton.textContent = 'Pause';
+    pauseButton.setAttribute('aria-pressed', 'false');
     menu.hide();
     hud.show();
     // The click that started the run shouldn't also count as an in-game press.
+    input.pressed.clear();
     input.flush();
 }
 
@@ -47,8 +65,14 @@ function returnToMenu() {
     game = null;
     endScreenShown = false;
     endScreen.hide();
+    pauseOverlay.hidden = true;
+    pauseButton.hidden = true;
+    pauseButton.textContent = 'Pause';
+    pauseButton.setAttribute('aria-pressed', 'false');
     upgradeScreen.hide();
     hud.hide();
+    input.pressed.clear();
+    input.flush();
     menu.show();
 }
 
@@ -76,6 +100,11 @@ class EndScreen {
 
 const menu = new Menu(document.getElementById('menu'), CONFIG, startRun);
 const endScreen = new EndScreen(document.getElementById('endscreen'), () => startRun(lastRun), returnToMenu);
+
+pauseButton.addEventListener('click', () => {
+    if (game) setPaused(!game.isPaused);
+});
+resumeButton.addEventListener('click', () => setPaused(false));
 
 document.addEventListener('pointerover', (event) => {
     const button = event.target.closest?.('button');
@@ -111,6 +140,8 @@ const loop = new GameLoop({
         if (game) {
             game.update(dt);
             if (game.isGameOver && !endScreenShown) {
+                pauseOverlay.hidden = true;
+                pauseButton.hidden = true;
                 audio.playGameOver(game.isWorldComplete);
                 endScreen.show(game);
                 endScreenShown = true;
