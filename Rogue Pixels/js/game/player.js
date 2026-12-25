@@ -138,7 +138,9 @@ export class Player {
         } else if (this.isAlive && attack) {
             const stylePower = weaponVisual.playstyle === 'Berserker' ? 1.3
                 : weaponVisual.playstyle === 'Paladin' ? 0.75 : 1;
-            const direction = weaponVisual.direction ?? this.facing;
+            const direction = weaponVisual.name === 'Dual Daggers'
+                ? attack.direction ?? weaponVisual.direction ?? this.facing
+                : attack.direction ?? this.facing;
             offsetX += Math.round(direction.x * attackPulse * stylePower);
             offsetY += Math.round(direction.y * attackPulse * stylePower);
             if (attack.slot === 'q') {
@@ -165,7 +167,10 @@ export class Player {
             drawWeapon();
             return;
         }
-        const weaponBehind = visualState?.direction?.y < -0.35;
+        const weaponDirection = visualState?.name === 'Dual Daggers'
+            ? attack?.direction ?? visualState.direction
+            : attack?.direction ?? this.facing;
+        const weaponBehind = weaponDirection?.y < -0.35;
         if (weaponBehind) drawWeapon();
 
         const x = Math.round(this.x);

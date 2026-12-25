@@ -45,7 +45,7 @@ export function resolveLoadout(config, weaponId, playstyleId) {
         name,
         color,
         moveset: resolveMoveset(
-            { ...spells, m1: weapon.moveset.m1 },
+            { ...weapon.moveset, ...spells, m1: weapon.moveset.m1 },
             { ...overrides, m1: { ...overrides.m1, color, ...imbue } },
         ),
     });

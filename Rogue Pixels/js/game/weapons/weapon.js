@@ -3,6 +3,7 @@ import { scaleAttack } from './scaling.js';
 
 function visualDuration(attack) {
     if (attack.behavior === 'spin') return (attack.hits - 1) * attack.interval + 0.15;
+    if (attack.behavior === 'flurry') return (attack.hits - 1) * attack.interval + 0.14;
     if (attack.behavior === 'guard' || attack.behavior === 'rain') return 0.36;
     return attack.duration ?? 0.18;
 }
@@ -50,6 +51,7 @@ export class Weapon {
         this.elementIndex = 0;
         this.charging = null; // { slot, time } while a charge attack is held
         this.visualAttack = null;
+        this.daggerSide = 1;
     }
 
     // name and color are undefined for weapons without elements.
@@ -83,6 +85,13 @@ export class Weapon {
                     totalDuration: attack.totalDuration,
                     range: attack.range,
                     arc: attack.arc,
+                    radius: attack.radius,
+                    distance: attack.distance,
+                    hits: attack.hits,
+                    interval: attack.interval,
+                    color: attack.color,
+                    side: attack.side,
+                    direction: attack.direction,
                 }
                 : null,
         };
@@ -170,8 +179,16 @@ export class Weapon {
             name: slot.attack.name,
             range: slot.attack.range,
             arc: slot.attack.arc,
+            radius: slot.attack.radius,
+            distance: slot.attack.distance,
+            hits: slot.attack.hits,
+            interval: slot.attack.interval,
+            color: slot.attack.color,
+            side: this.daggerSide,
+            direction: ctx.dir ? { x: ctx.dir.x, y: ctx.dir.y } : { x: ctx.player.facing.x, y: ctx.player.facing.y },
         };
         this.visualAttack.duration = this.visualAttack.totalDuration;
+        if (this.name === 'Dual Daggers' && slot.key === 'm1') this.daggerSide *= -1;
         const effects = BEHAVIORS[slot.attack.behavior](slot.attack, { ...ctx, charge });
         for (const effect of effects) {
             if (typeof effect.onHit !== 'function') continue;

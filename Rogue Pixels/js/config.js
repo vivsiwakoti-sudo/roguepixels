@@ -70,6 +70,17 @@ export const CONFIG = {
                 f: { name: 'Rain', behavior: 'rain', trigger: 'press', damage: 15, cooldown: 20, range: 220, radius: 56, duration: 2.5, interval: 0.1, strikeRadius: 6, color: 'rgba(215, 204, 200, 0.8)' },
             },
         },
+        dualDaggers: {
+            name: 'Dual Daggers',
+            moveset: {
+                m1: { name: 'Twin Flick', behavior: 'slash', trigger: 'hold', damage: 9, cooldown: 0.18, range: 13, arc: 100, duration: 0.07, color: 'rgba(230, 245, 255, 0.75)' },
+                m2: { name: 'Crosscut', behavior: 'slash', trigger: 'press', damage: 24, cooldown: 0.85, range: 18, arc: 150, delay: 0.05, duration: 0.14, color: 'rgba(255, 255, 255, 0.85)' },
+                q: { name: 'Flash Step', behavior: 'dashSlash', trigger: 'press', damage: 18, cooldown: 2.4, range: 15, arc: 110, distance: 54, duration: 0.16, color: 'rgba(129, 212, 250, 0.8)' },
+                e: { name: 'Whirling Blades', behavior: 'spin', trigger: 'press', damage: 7, cooldown: 4.5, radius: 19, hits: 4, interval: 0.15, color: 'rgba(220, 235, 245, 0.8)' },
+                r: { name: 'Twin Flurry', behavior: 'flurry', trigger: 'press', damage: 6, cooldown: 6.5, radius: 22, hits: 6, interval: 0.075, color: 'rgba(200, 225, 255, 0.85)' },
+                f: { name: 'Dagger Tempest', behavior: 'spin', trigger: 'press', damage: 8, cooldown: 16, radius: 34, hits: 10, interval: 0.065, color: 'rgba(255, 255, 255, 0.9)' },
+            },
+        },
     },
 
     // Playstyles change the player's base stats through multipliers (1 = unchanged), and can replace
@@ -94,6 +105,10 @@ export const CONFIG = {
                     m1: { name: 'Quickshot', cooldown: 0.32 },
                     q: { name: 'Wide Volley', count: 4, spread: 16 },
                 },
+                dualDaggers: {
+                    q: { name: 'Long Flash Step', distance: 66, arc: 125 },
+                    r: { name: 'Measured Flurry', radius: 27, hits: 5, interval: 0.1 },
+                },
             },
         },
         berserker: {
@@ -111,6 +126,11 @@ export const CONFIG = {
                     m2: { name: 'Barrage', behavior: 'volley', trigger: 'press', damage: 12, cooldown: 3, count: 5, spread: 8, speed: 300, maxDistance: 260, color: '#ffe082' },
                     r: { name: 'Sunder Shot', damage: 42, pierce: 3 },
                 },
+                dualDaggers: {
+                    m1: { name: 'Frenzy Flurry', cooldown: 0.14, arc: 125 },
+                    m2: { name: 'Rupture', behavior: 'slam', damage: 28, radius: 25, delay: 0.06, duration: 0.16, color: 'rgba(239, 83, 80, 0.85)' },
+                    q: { name: 'Raging Step', distance: 72, range: 18 },
+                },
             },
         },
         paladin: {
@@ -127,6 +147,11 @@ export const CONFIG = {
                     m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
                     q: { name: 'Ward Volley', damage: 18, count: 4, spread: 10 },
                 },
+                dualDaggers: {
+                    m2: { name: 'Aegis Cross', behavior: 'guard', trigger: 'press', duration: 1.1, cooldown: 5, color: 'rgba(255, 202, 40, 0.9)' },
+                    q: { name: 'Stunning Step', distance: 46, stunDuration: 0.55 },
+                    e: { name: 'Sanctified Blades', radius: 25, hits: 3, interval: 0.2 },
+                },
             },
         },
         mage: {
@@ -142,6 +167,10 @@ export const CONFIG = {
                 bow: {
                     q: { name: 'Arcane Volley', count: 4, spread: 10, damage: 18 },
                     r: { name: 'Runed Piercer', damage: 42, pierce: 3 },
+                },
+                dualDaggers: {
+                    q: { name: 'Arcane Cut', behavior: 'shockwave', range: 58, arc: 90, duration: 0.24, color: 'rgba(179, 136, 255, 0.9)' },
+                    r: { name: 'Runed Flurry', behavior: 'blast', range: 112, radius: 26, damage: 34, delay: 0.22, duration: 0.2, color: 'rgba(179, 136, 255, 0.9)' },
                 },
             },
             elements: {

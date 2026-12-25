@@ -1,4 +1,4 @@
-import { Aegis, ArcSlash, Burst, DashSlash, RainOfArrows, Shockwave, Spin } from './effects.js';
+import { Aegis, ArcSlash, Burst, DaggerFlurry, DashSlash, RainOfArrows, Shockwave, Spin } from './effects.js';
 import { Projectile } from './projectile.js';
 import { degToRad, rotate } from './geometry.js';
 
@@ -79,6 +79,18 @@ export const BEHAVIORS = {
 
     spin: (attack, { player }) => [
         new Spin({
+            onHit: hitEffect(attack, player),
+            player,
+            damage: attack.damage,
+            radius: attack.radius,
+            hits: attack.hits,
+            interval: attack.interval,
+            color: attack.color,
+        }),
+    ],
+
+    flurry: (attack, { player }) => [
+        new DaggerFlurry({
             onHit: hitEffect(attack, player),
             player,
             damage: attack.damage,

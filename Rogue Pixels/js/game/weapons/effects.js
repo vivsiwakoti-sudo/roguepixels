@@ -231,6 +231,55 @@ export class Spin {
     }
 }
 
+// Repeated close-range strikes hit each nearby enemy once per dagger stroke.
+export class DaggerFlurry {
+    constructor({ player, damage, radius, hits, interval, color, onHit }) {
+        this.onHit = onHit;
+        this.player = player;
+        this.damage = damage;
+        this.radius = radius;
+        this.hits = hits;
+        this.interval = interval;
+        this.color = color;
+
+        this.age = 0;
+        this.ticks = 0;
+        this.lifetime = (hits - 1) * interval + 0.14;
+        this.done = false;
+    }
+
+    update(dt, world) {
+        this.age += dt;
+        while (this.ticks < this.hits && this.age >= this.ticks * this.interval) {
+            this.ticks += 1;
+            const center = this.player.center;
+            damageEnemies(world.enemies, new Set(), this.damage,
+                (enemy) => circleHitsRect(center, this.radius, enemy), this.onHit, center);
+        }
+        if (this.age >= this.lifetime) this.done = true;
+    }
+
+    render(ctx) {
+        const { x, y } = this.player.center;
+        const progress = Math.min(1, this.age / this.lifetime);
+        const slashCount = 3;
+        ctx.save();
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.75 * (1 - progress);
+        for (let index = 0; index < slashCount; index++) {
+            const angle = (this.ticks * 0.72) + (index * Math.PI / slashCount);
+            const inner = this.radius * 0.25;
+            const outer = this.radius * (0.55 + (index % 2) * 0.25);
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner);
+            ctx.lineTo(x + Math.cos(angle) * outer, y + Math.sin(angle) * outer);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
 // Area hit at a point (ground slams, explosions, rain strikes). Lands after `delay`, then fades.
 export class Burst {
     constructor({ x, y, radius, damage, delay = 0, duration, color, onHit, source }) {
