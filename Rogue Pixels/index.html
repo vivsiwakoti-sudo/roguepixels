@@ -11,16 +11,91 @@
     <canvas id="game-canvas"></canvas>
 
     <div id="menu">
-        <h1 class="menu-title">Rogue Pixels</h1>
-        <div class="menu-section">
-            <h2 class="menu-heading">Weapon</h2>
-            <div class="menu-options" data-group="weapon"></div>
-        </div>
-        <div class="menu-section">
-            <h2 class="menu-heading">Playstyle</h2>
-            <div class="menu-options" data-group="playstyle"></div>
-        </div>
-        <button type="button" id="start-run" class="menu-start">Start run</button>
+        <div class="menu-pillar menu-pillar-left" aria-hidden="true"></div>
+        <div class="menu-pillar menu-pillar-right" aria-hidden="true"></div>
+        <section class="menu-screen title-screen" data-menu-screen="home">
+            <div class="title-copy">
+                <p class="title-eyebrow">A PIXEL-FORGED ADVENTURE</p>
+                <h1 class="menu-title">ROGUE <span>PIXELS</span></h1>
+                <p class="title-subtitle">The dungeon is calling.</p>
+            </div>
+            <nav class="title-actions" aria-label="Main menu">
+                <button type="button" id="open-character-select" class="menu-start">Start game</button>
+                <button type="button" id="open-settings" class="menu-nav-button">Settings</button>
+            </nav>
+            <p class="title-footer">SELECT YOUR HERO. SURVIVE THE ARENA.</p>
+        </section>
+
+        <section class="menu-screen selection-screen" data-menu-screen="selection" hidden>
+            <header class="screen-header">
+                <button type="button" id="back-to-title" class="back-button">Back</button>
+                <div>
+                    <p class="title-eyebrow">PREPARE FOR THE RUN</p>
+                    <h2 class="screen-title">Choose your hero</h2>
+                </div>
+                <span class="header-mark" aria-hidden="true">RP</span>
+            </header>
+            <div class="selection-content">
+                <div class="selection-main">
+                    <div class="selection-tabs" role="tablist" aria-label="Loadout options">
+                        <button type="button" class="selection-tab active" role="tab" aria-selected="true" aria-controls="character-panel" data-selection-tab="characters">Characters</button>
+                        <button type="button" class="selection-tab" role="tab" aria-selected="false" aria-controls="weapon-panel" data-selection-tab="skills">Skills</button>
+                    </div>
+                    <section id="character-panel" class="selection-panel" role="tabpanel" data-selection-panel="characters" aria-label="Choose a character">
+                        <p class="panel-hint">Choose a fighting style</p>
+                        <div class="menu-options character-options" data-group="playstyle"></div>
+                    </section>
+                    <section id="weapon-panel" class="selection-panel" role="tabpanel" data-selection-panel="skills" aria-label="Choose a weapon" hidden>
+                        <p class="panel-hint">Choose your weapon</p>
+                        <div class="menu-options weapon-options" data-group="weapon"></div>
+                    </section>
+                </div>
+                <aside class="loadout-preview" aria-live="polite">
+                    <p class="preview-eyebrow">YOUR CHAMPION</p>
+                    <div class="preview-portrait" aria-hidden="true"><span class="preview-sprite"></span></div>
+                    <h3 id="selected-character-name"></h3>
+                    <div id="character-stats" class="character-stats"></div>
+                    <div class="preview-divider"></div>
+                    <p class="preview-eyebrow">EQUIPPED WEAPON</p>
+                    <p id="selected-weapon-name" class="preview-weapon"></p>
+                    <button type="button" id="start-run" class="menu-start">Enter the arena</button>
+                </aside>
+            </div>
+        </section>
+
+        <section class="menu-screen settings-screen" data-menu-screen="settings" hidden>
+            <header class="screen-header">
+                <button type="button" id="settings-back" class="back-button">Back</button>
+                <div>
+                    <p class="title-eyebrow">TUNE YOUR EXPERIENCE</p>
+                    <h2 class="screen-title">Settings</h2>
+                </div>
+                <span class="header-mark" aria-hidden="true">RP</span>
+            </header>
+            <div class="settings-panel">
+                <div class="settings-tabs" aria-hidden="true"><span class="settings-tab active">Audio</span></div>
+                <div class="settings-controls">
+                    <label class="volume-control">
+                        <span>Master volume</span>
+                        <input id="master-volume" type="range" min="0" max="100" value="70">
+                        <output for="master-volume">70%</output>
+                    </label>
+                    <label class="volume-control">
+                        <span>Sound effects</span>
+                        <input id="sfx-volume" type="range" min="0" max="100" value="65">
+                        <output for="sfx-volume">65%</output>
+                    </label>
+                    <div class="mute-control">
+                        <div>
+                            <span>Mute sound effects</span>
+                            <small>Silence effect sounds while playing.</small>
+                        </div>
+                        <button id="mute-sfx" type="button" aria-pressed="false">Off</button>
+                    </div>
+                </div>
+                <button type="button" id="settings-save" class="menu-start">Save &amp; return</button>
+            </div>
+        </section>
     </div>
     <div id="hud" hidden>
         <div class="hud-stage"></div>
@@ -31,21 +106,6 @@
         </div>
         <div class="hud-text"></div>
     </div>
-
-    <details id="audio-settings">
-        <summary>Audio</summary>
-        <div class="audio-controls">
-            <label>
-                <span>Master</span>
-                <input id="master-volume" type="range" min="0" max="100" value="70">
-            </label>
-            <label>
-                <span>SFX</span>
-                <input id="sfx-volume" type="range" min="0" max="100" value="65">
-            </label>
-            <button id="mute-sfx" type="button" aria-pressed="false">Mute SFX</button>
-        </div>
-    </details>
 
     <button id="pause-toggle" type="button" aria-pressed="false" hidden>Pause</button>
     <div id="pause-overlay" hidden>

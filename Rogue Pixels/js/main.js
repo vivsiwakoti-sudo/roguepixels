@@ -129,7 +129,7 @@ document.getElementById('mute-sfx').addEventListener('click', (event) => {
     audio.unlock();
     const muted = audio.toggleMuted();
     event.currentTarget.setAttribute('aria-pressed', String(muted));
-    event.currentTarget.textContent = muted ? 'Unmute SFX' : 'Mute SFX';
+    event.currentTarget.textContent = muted ? 'On' : 'Off';
 });
 
 const loop = new GameLoop({
