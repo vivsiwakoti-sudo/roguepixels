@@ -248,6 +248,99 @@ function renderWarhammerStyleEffect(ctx, center, visualState) {
     ctx.restore();
 }
 
+function renderMagicStaff(ctx, visualState) {
+    const attack = visualState.attack;
+    const style = visualState.playstyle;
+    const palette = {
+        Berserker: { wood: '#70403d', metal: '#d96956', glow: '#ff7043', core: '#ffe0a8' },
+        Balanced: { wood: '#72563f', metal: '#63a8c1', glow: '#80deea', core: '#e4ffff' },
+        Mage: { wood: '#463a70', metal: '#9275dc', glow: '#b388ff', core: '#f3e5ff' },
+        Paladin: { wood: '#89703a', metal: '#e4c75d', glow: '#ffd45a', core: '#fff8e1' },
+    }[style] ?? { wood: '#72563f', metal: '#63a8c1', glow: '#80deea', core: '#e4ffff' };
+    const progress = attack
+        ? clamp((elapsed(attack) - (attack.delay ?? 0)) / Math.max(0.001, attack.duration), 0, 1)
+        : 0;
+    const charge = visualState.isCharging
+        ? visualState.chargeProgress
+        : attack?.slot === 'm2' ? attack.charge : 0;
+    const cast = attack ? Math.sin(progress * Math.PI) : 0;
+
+    ctx.translate(0, -charge * 3 - cast * 2);
+    ctx.rotate(Math.PI / 2 + (attack ? (progress - 0.5) * 0.5 : Math.sin(progress * 2) * 0.025));
+    ctx.fillStyle = '#211b28';
+    ctx.fillRect(-3, -13, 7, 27);
+    ctx.fillStyle = palette.wood;
+    ctx.fillRect(-2, -12, 4, 23);
+    ctx.fillStyle = '#d7b58a';
+    ctx.fillRect(-2, 5, 4, 2);
+    ctx.fillRect(-2, -5, 4, 1);
+    ctx.fillStyle = palette.metal;
+    ctx.fillRect(-5, -15, 11, 4);
+    ctx.fillRect(-3, -18, 7, 3);
+    ctx.fillRect(-4, -20, 9, 3);
+    ctx.fillStyle = palette.glow;
+    ctx.fillRect(-2, -22, 5, 5);
+    ctx.fillRect(-5, -19, 3, 3);
+    ctx.fillRect(3, -18, 3, 3);
+    ctx.fillStyle = palette.core;
+    ctx.fillRect(-1, -21, 2, 3);
+
+    if (charge > 0 || cast > 0.4) {
+        ctx.globalAlpha = 0.35 + charge * 0.45 + cast * 0.2;
+        ctx.fillStyle = palette.glow;
+        ctx.fillRect(-7, -18, 2, 2);
+        ctx.fillRect(6, -15, 2, 2);
+        ctx.fillRect(-6, -24, 2, 2);
+        ctx.globalAlpha = 1;
+    }
+}
+
+function renderMagicStaffEffect(ctx, center, visualState) {
+    const attack = visualState.attack;
+    if (!attack) return;
+    const colors = {
+        Berserker: '#ff7043',
+        Balanced: '#80deea',
+        Mage: '#b388ff',
+        Paladin: '#ffd45a',
+    };
+    const color = colors[visualState.playstyle] ?? '#80deea';
+    const pulse = Math.sin(attack.progress * Math.PI);
+    const radius = attack.radius ?? 10;
+    ctx.save();
+    ctx.translate(Math.round(center.x), Math.round(center.y));
+    ctx.globalAlpha = 0.35 + pulse * 0.5;
+    ctx.fillStyle = color;
+    if (attack.behavior === 'magicVolley') {
+        const count = attack.count ?? 3;
+        for (let index = 0; index < count; index++) {
+            const offset = (index - (count - 1) / 2) * 5;
+            ctx.fillRect(Math.round(offset), -4 - Math.round(pulse * 3), 3, 3);
+        }
+    } else if (attack.behavior === 'magicZone' || attack.behavior === 'magicStorm') {
+        for (let index = 0; index < 4; index++) {
+            const angle = attack.progress * Math.PI * 2 + index * Math.PI / 2;
+            const distance = radius * 0.45;
+            ctx.fillRect(Math.round(Math.cos(angle) * distance) - 1, Math.round(Math.sin(angle) * distance) - 1, 3, 3);
+        }
+    } else if (visualState.playstyle === 'Mage') {
+        ctx.fillRect(-2, -12, 4, 2);
+        ctx.fillRect(-9, 3, 2, 2);
+        ctx.fillRect(7, -5, 2, 2);
+    } else if (visualState.playstyle === 'Paladin') {
+        ctx.fillRect(-2, -11, 4, 2);
+        ctx.fillRect(-7, -6, 2, 3);
+        ctx.fillRect(5, 3, 2, 3);
+    } else if (visualState.playstyle === 'Berserker') {
+        ctx.fillRect(-10, -3, 3, 2);
+        ctx.fillRect(7, 2, 3, 2);
+    } else {
+        ctx.fillRect(-8, -5, 2, 2);
+        ctx.fillRect(6, 4, 2, 2);
+    }
+    ctx.restore();
+}
+
 function drawDagger(ctx, color) {
     ctx.fillStyle = '#101820';
     ctx.fillRect(-6, -2, 8, 5);
@@ -528,11 +621,13 @@ export function renderWeapon(ctx, player, visualState) {
     if (visualState.name === 'Sword') renderSword(ctx, visualState.color, attack, visualState.playstyle);
     else if (visualState.name === 'Bow') renderBow(ctx, visualState.color, visualState);
     else if (visualState.name === 'Warhammer') renderWarhammer(ctx, visualState);
+    else if (visualState.name === 'Magic Staff') renderMagicStaff(ctx, visualState);
     ctx.restore();
     if (visualState.name === 'Sword') renderSwordSweep(ctx, renderCenter, { x: aimX, y: aimY }, visualState);
     else if (visualState.name === 'Dual Daggers') {
         renderDualDaggers(ctx, { x: aimX, y: aimY }, visualState, renderCenter);
         renderDaggerEffects(ctx, renderCenter, { x: aimX, y: aimY }, visualState);
     } else if (visualState.name === 'Warhammer') renderWarhammerStyleEffect(ctx, renderCenter, visualState);
+    else if (visualState.name === 'Magic Staff') renderMagicStaffEffect(ctx, renderCenter, visualState);
     renderAbilityMotif(ctx, renderCenter, visualState.color, visualState);
 }

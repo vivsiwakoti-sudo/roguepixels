@@ -92,6 +92,17 @@ export const CONFIG = {
                 f: { name: 'Titanfall', behavior: 'hammerBlast', trigger: 'press', damage: 145, cooldown: 18, range: 170, radius: 56, delay: 0.62, duration: 0.45, color: '#f4d06f' },
             },
         },
+        magicStaff: {
+            name: 'Magic Staff',
+            moveset: {
+                m1: { name: 'Arcane Bolt', behavior: 'magicBolt', trigger: 'hold', damage: 16, cooldown: 0.42, speed: 270, maxDistance: 250, color: '#77d9ff' },
+                m2: { name: 'Charged Orb', behavior: 'chargedMagicBolt', trigger: 'charge', minDamage: 20, maxDamage: 72, minSpeed: 180, maxSpeed: 340, maxCharge: 0.9, maxDistance: 310, cooldown: 1.2, color: '#83baff' },
+                q: { name: 'Arcane Burst', behavior: 'magicBurst', trigger: 'press', damage: 52, cooldown: 4, range: 145, radius: 38, delay: 0.18, duration: 0.38, color: '#ba8cff' },
+                e: { name: 'Prismatic Fan', behavior: 'magicVolley', trigger: 'press', damage: 12, cooldown: 5, count: 5, spread: 16, speed: 250, maxDistance: 220, color: '#70e5d2' },
+                r: { name: 'Runic Field', behavior: 'magicZone', trigger: 'press', damage: 15, cooldown: 8, range: 150, radius: 48, duration: 3.2, interval: 0.55, slow: 0.72, slowDuration: 0.7, color: '#76d6df' },
+                f: { name: 'Astral Storm', behavior: 'magicStorm', trigger: 'press', damage: 30, cooldown: 20, range: 190, radius: 74, duration: 3.6, interval: 0.42, strikeRadius: 17, color: '#c18cff' },
+            },
+        },
     },
 
     // Playstyles change the player's base stats through multipliers (1 = unchanged), and can replace
@@ -124,6 +135,10 @@ export const CONFIG = {
                     m2: { name: 'Measured Quake', behavior: 'hammerBlast', range: 92, radius: 22, damage: 76, delay: 0.22, color: '#80deea' },
                     e: { name: 'Circle Breaker', behavior: 'spin', radius: 29, hits: 3, interval: 0.28, damage: 20, color: '#80deea' },
                 },
+                magicStaff: {
+                    m1: { name: 'Twin Arcane Bolts', behavior: 'magicVolley', count: 2, spread: 9, damage: 11, color: '#80deea' },
+                    m2: { name: 'Piercing Orb', pierce: 1, maxDistance: 350 },
+                },
             },
         },
         berserker: {
@@ -150,6 +165,10 @@ export const CONFIG = {
                     m1: { name: 'Frenzy Swing', behavior: 'spin', damage: 18, cooldown: 0.55, delay: 0, radius: 27, hits: 2, interval: 0.16, color: '#ff7043' },
                     m2: { name: 'Ravager Charge', behavior: 'dashSlash', trigger: 'press', damage: 78, cooldown: 2.8, distance: 66, duration: 0.22, delay: 0, range: 30, arc: 145, color: '#ff7043' },
                 },
+                magicStaff: {
+                    m1: { name: 'Raging Shards', behavior: 'magicVolley', count: 3, spread: 22, damage: 10, color: '#ff7043' },
+                    m2: { name: 'Rupturing Orb', behavior: 'chargedMagicBlast', explosionRadius: 34, explosionDamage: 28, maxCharge: 0.7, color: '#ff7043' },
+                },
             },
         },
         paladin: {
@@ -175,6 +194,11 @@ export const CONFIG = {
                     m2: { name: 'Aegis Stance', behavior: 'guard', trigger: 'press', duration: 1.1, delay: 0, cooldown: 4.5, color: '#ffc928' },
                     q: { name: 'Consecrated Quake', behavior: 'hammerSlam', damage: 62, radius: 31, delay: 0.25, stunDuration: 0.55, color: '#ffc928' },
                 },
+                magicStaff: {
+                    m1: { name: 'Sanctified Bolt', slow: 0.55, slowDuration: 1.5, color: '#ffd45a' },
+                    m2: { name: 'Aegis Channel', behavior: 'guard', trigger: 'press', duration: 1.2, delay: 0, cooldown: 5, color: '#ffd45a' },
+                    q: { name: 'Consecrated Ground', behavior: 'magicZone', duration: 2.5, interval: 0.45, slow: 0.45, slowDuration: 0.7, color: '#ffd45a' },
+                },
             },
         },
         mage: {
@@ -198,6 +222,14 @@ export const CONFIG = {
                 warhammer: {
                     m2: { name: 'Runic Fissure', behavior: 'hammerBlast', range: 122, radius: 24, damage: 78, delay: 0.38, color: '#b388ff' },
                     q: { name: 'Astral Wave', behavior: 'shockwave', damage: 48, range: 112, arc: 78, duration: 0.42, color: '#b388ff' },
+                },
+                magicStaff: {
+                    m1: { name: 'Entropic Bolt', pierce: 2, slow: 0.65, slowDuration: 0.8, color: '#b388ff' },
+                    m2: { name: 'Singularity Orb', behavior: 'chargedMagicBlast', trigger: 'charge', minDamage: 25, maxDamage: 96, minSpeed: 170, maxSpeed: 330, maxCharge: 1.2, maxDistance: 300, cooldown: 1.4, explosionRadius: 46, explosionDamage: 36, color: '#b388ff' },
+                    q: { name: 'Arcane Detonation', behavior: 'magicBurst', trigger: 'press', radius: 38, delay: 0.18, duration: 0.38, range: 145, color: '#b388ff' },
+                    e: { name: 'Astral Shards', behavior: 'magicVolley', trigger: 'press', count: 5, spread: 16, speed: 250, maxDistance: 220, color: '#b388ff' },
+                    r: { name: 'Gravity Well', radius: 60, duration: 4, interval: 0.45, slow: 0.5, slowDuration: 0.6, color: '#b388ff' },
+                    f: { name: 'Astral Tempest', behavior: 'magicStorm', trigger: 'press', strikeRadius: 17, color: '#b388ff' },
                 },
             },
             elements: {

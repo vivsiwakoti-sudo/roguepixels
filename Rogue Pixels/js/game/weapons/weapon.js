@@ -190,7 +190,11 @@ export class Weapon {
         };
         this.visualAttack.duration = this.visualAttack.totalDuration;
         if (this.name === 'Dual Daggers' && slot.key === 'm1') this.daggerSide *= -1;
-        const effects = BEHAVIORS[slot.attack.behavior](slot.attack, { ...ctx, charge });
+        const effects = BEHAVIORS[slot.attack.behavior](slot.attack, {
+            ...ctx,
+            charge,
+            playstyle: this.playstyle,
+        });
         for (const effect of effects) {
             if (typeof effect.onHit !== 'function') continue;
             const onHit = effect.onHit;

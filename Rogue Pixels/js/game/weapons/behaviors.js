@@ -1,8 +1,9 @@
 import {
     Aegis, ArcSlash, Burst, DaggerCrosscut, DaggerFlurry, DaggerOrbit, DaggerStep, DashSlash, HammerBurst,
-    RainOfArrows, Shockwave, Spin,
+    MagicBurst, MagicStorm, MagicZone, RainOfArrows, Shockwave, Spin,
 } from './effects.js';
 import { Projectile } from './projectile.js';
+import { MagicProjectile } from './magicProjectile.js';
 import { degToRad, rotate } from './geometry.js';
 
 // Maps a behavior name (used in config.js) to a function that turns the attack's numbers into effects.
@@ -38,6 +39,25 @@ function shootArrow(attack, player, dir, overrides = {}) {
         explosionRadius: attack.explosionRadius,
         explosionDamage: attack.explosionDamage,
         color: attack.color,
+        onHit: hitEffect(attack, player),
+        ...overrides,
+    });
+}
+
+function shootMagicBolt(attack, player, dir, playstyle, overrides = {}) {
+    const { x, y } = player.center;
+    return new MagicProjectile({
+        x,
+        y,
+        dir,
+        speed: attack.speed,
+        maxDistance: attack.maxDistance,
+        damage: attack.damage,
+        pierce: attack.pierce,
+        explosionRadius: attack.explosionRadius,
+        explosionDamage: attack.explosionDamage,
+        color: attack.color,
+        playstyle,
         onHit: hitEffect(attack, player),
         ...overrides,
     });
@@ -195,6 +215,82 @@ export const BEHAVIORS = {
             }),
         ];
     },
+
+    magicBolt: (attack, { player, dir, playstyle }) => [
+        shootMagicBolt(attack, player, dir, playstyle),
+    ],
+
+    chargedMagicBolt: (attack, { player, dir, playstyle, charge }) => {
+        const ratio = Math.min(1, Math.max(0, charge));
+        return [
+            shootMagicBolt(attack, player, dir, playstyle, {
+                damage: lerp(attack.minDamage, attack.maxDamage, ratio),
+                speed: lerp(attack.minSpeed, attack.maxSpeed, ratio),
+            }),
+        ];
+    },
+
+    chargedMagicBlast: (attack, { player, dir, playstyle, charge }) => {
+        const ratio = Math.min(1, Math.max(0, charge));
+        return [
+            shootMagicBolt(attack, player, dir, playstyle, {
+                damage: lerp(attack.minDamage, attack.maxDamage, ratio),
+                speed: lerp(attack.minSpeed, attack.maxSpeed, ratio),
+            }),
+        ];
+    },
+
+    magicVolley: (attack, { player, dir, playstyle }) => {
+        const middle = (attack.count - 1) / 2;
+        return Array.from({ length: attack.count }, (_, index) => {
+            const direction = rotate(dir, degToRad((index - middle) * attack.spread));
+            return shootMagicBolt(attack, player, direction, playstyle);
+        });
+    },
+
+    magicBurst: (attack, { player, dir, aimPoint, playstyle }) => {
+        const center = targetPoint(attack.range, player, dir, aimPoint);
+        return [
+            new MagicBurst({
+                ...center,
+                onHit: hitEffect(attack, player),
+                source: player.center,
+                radius: attack.radius,
+                damage: attack.damage,
+                delay: attack.delay,
+                duration: attack.duration,
+                color: attack.color,
+                playstyle,
+            }),
+        ];
+    },
+
+    magicZone: (attack, { player, dir, aimPoint, playstyle }) => [
+        new MagicZone({
+            center: targetPoint(attack.range, player, dir, aimPoint),
+            radius: attack.radius,
+            duration: attack.duration,
+            interval: attack.interval,
+            damage: attack.damage,
+            color: attack.color,
+            playstyle,
+            onHit: hitEffect(attack, player),
+        }),
+    ],
+
+    magicStorm: (attack, { player, dir, aimPoint, playstyle }) => [
+        new MagicStorm({
+            center: targetPoint(attack.range, player, dir, aimPoint),
+            radius: attack.radius,
+            duration: attack.duration,
+            interval: attack.interval,
+            strikeRadius: attack.strikeRadius,
+            damage: attack.damage,
+            color: attack.color,
+            playstyle,
+            onHit: hitEffect(attack, player),
+        }),
+    ],
 
     // Like slam, but lands at the aim point.
     blast: (attack, { player, dir, aimPoint }) => [

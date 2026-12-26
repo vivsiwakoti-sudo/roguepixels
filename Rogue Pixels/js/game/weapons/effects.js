@@ -528,6 +528,170 @@ export class HammerBurst extends Burst {
     }
 }
 
+export class MagicBurst extends Burst {
+    constructor(options) {
+        super(options);
+        this.playstyle = options.playstyle;
+    }
+
+    render(ctx) {
+        super.render(ctx);
+        const progress = Math.min(1, Math.max(0, (this.age - this.delay) / this.duration));
+        const colors = {
+            Berserker: '#ff7043',
+            Balanced: '#80deea',
+            Mage: '#b388ff',
+            Paladin: '#ffd45a',
+        };
+        ctx.save();
+        ctx.globalAlpha = (this.landed ? 1 - progress : 0.75) * 0.9;
+        ctx.fillStyle = colors[this.playstyle] ?? this.color;
+        const radius = this.radius * (this.landed ? 0.35 + progress * 0.65 : 0.65);
+        for (let index = 0; index < 8; index++) {
+            const angle = index * Math.PI / 4 + progress * 0.3;
+            const x = Math.round(this.center.x + Math.cos(angle) * radius * 0.7);
+            const y = Math.round(this.center.y + Math.sin(angle) * radius * 0.7);
+            ctx.fillRect(x - 1, y - 1, 3, 3);
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(this.center.x) - 1, Math.round(this.center.y) - 1, 3, 3);
+        ctx.restore();
+    }
+}
+
+export class MagicZone {
+    constructor({ center, radius, duration, interval, damage, color, playstyle, onHit }) {
+        this.center = center;
+        this.radius = radius;
+        this.duration = duration;
+        this.interval = interval;
+        this.damage = damage;
+        this.color = color;
+        this.playstyle = playstyle;
+        this.onHit = onHit;
+        this.age = 0;
+        this.nextTick = 0;
+        this.done = false;
+    }
+
+    update(dt, world) {
+        this.age += dt;
+        while (this.nextTick < this.duration && this.age >= this.nextTick) {
+            this.nextTick += this.interval;
+            damageEnemies(world.enemies, new Set(), this.damage,
+                (enemy) => circleHitsRect(this.center, this.radius, enemy), this.onHit, this.center);
+        }
+        if (this.age >= this.duration) this.done = true;
+    }
+
+    render(ctx) {
+        const progress = Math.min(1, this.age / this.duration);
+        const colors = {
+            Berserker: '#ff7043',
+            Balanced: '#80deea',
+            Mage: '#b388ff',
+            Paladin: '#ffd45a',
+        };
+        ctx.save();
+        ctx.globalAlpha = 0.5 + Math.sin(this.age * 8) * 0.12;
+        ctx.strokeStyle = colors[this.playstyle] ?? this.color;
+        ctx.lineWidth = 2;
+        strokeRing(ctx, this.center, this.radius);
+        ctx.globalAlpha = 0.14 + Math.sin(this.age * 8) * 0.04;
+        ctx.fillStyle = this.color;
+        fillDisc(ctx, this.center, this.radius);
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = '#ffffff';
+        for (let index = 0; index < 4; index++) {
+            const angle = this.age * (this.playstyle === 'Berserker' ? -1 : 1) + index * Math.PI / 2;
+            const x = Math.round(this.center.x + Math.cos(angle) * this.radius * 0.82);
+            const y = Math.round(this.center.y + Math.sin(angle) * this.radius * 0.82);
+            ctx.fillRect(x - 1, y - 1, 3, 3);
+        }
+        ctx.globalAlpha = 1 - progress;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        strokeRing(ctx, this.center, this.radius * (0.42 + progress * 0.2));
+        ctx.restore();
+    }
+}
+
+export class MagicStorm {
+    constructor({ center, radius, duration, interval, strikeRadius, damage, color, playstyle, onHit }) {
+        this.center = center;
+        this.radius = radius;
+        this.duration = duration;
+        this.interval = interval;
+        this.strikeRadius = strikeRadius;
+        this.damage = damage;
+        this.color = color;
+        this.playstyle = playstyle;
+        this.onHit = onHit;
+        this.age = 0;
+        this.nextStrike = 0;
+        this.done = false;
+    }
+
+    update(dt, world) {
+        this.age += dt;
+        while (this.nextStrike < this.duration && this.age >= this.nextStrike) {
+            this.nextStrike += this.interval;
+            const targets = world.enemies.filter((enemy) => enemy.isAlive
+                && Math.hypot(enemy.x + enemy.width / 2 - this.center.x, enemy.y + enemy.height / 2 - this.center.y) <= this.radius);
+            let strike;
+            if (targets.length > 0 && Math.random() < 0.75) {
+                const target = targets[Math.floor(Math.random() * targets.length)];
+                strike = { x: target.x + target.width / 2, y: target.y + target.height / 2, width: 0, height: 0 };
+            } else {
+                const angle = Math.random() * Math.PI * 2;
+                const distance = this.radius * Math.sqrt(Math.random());
+                strike = {
+                    x: this.center.x + Math.cos(angle) * distance,
+                    y: this.center.y + Math.sin(angle) * distance,
+                    width: 0,
+                    height: 0,
+                };
+            }
+            world.arena.clamp(strike);
+            world.spawn(new MagicBurst({
+                x: strike.x,
+                y: strike.y,
+                radius: this.strikeRadius,
+                damage: this.damage,
+                duration: 0.24,
+                color: this.color,
+                playstyle: this.playstyle,
+                onHit: this.onHit,
+            }));
+        }
+        if (this.age >= this.duration) this.done = true;
+    }
+
+    render(ctx) {
+        const progress = Math.min(1, this.age / this.duration);
+        const colors = {
+            Berserker: '#ff7043',
+            Balanced: '#80deea',
+            Mage: '#b388ff',
+            Paladin: '#ffd45a',
+        };
+        ctx.save();
+        ctx.globalAlpha = 0.28 * (1 - progress);
+        ctx.strokeStyle = colors[this.playstyle] ?? this.color;
+        ctx.lineWidth = 2;
+        strokeRing(ctx, this.center, this.radius);
+        ctx.globalAlpha = 0.8 * (1 - progress);
+        ctx.fillStyle = '#ffffff';
+        for (let index = 0; index < 6; index++) {
+            const angle = this.age * 2 + index * Math.PI / 3;
+            const x = Math.round(this.center.x + Math.cos(angle) * this.radius * 0.86);
+            const y = Math.round(this.center.y + Math.sin(angle) * this.radius * 0.86);
+            ctx.fillRect(x - 1, y - 1, 3, 3);
+        }
+        ctx.restore();
+    }
+}
+
 // Sector that grows from origin to `range`. Each enemy is hit once, when the wavefront reaches it.
 export class Shockwave {
     constructor({ origin, dir, range, arc, damage, duration, color, onHit }) {
