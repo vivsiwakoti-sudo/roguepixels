@@ -43,6 +43,8 @@ export class Player {
 
         this.facing = { x: 0, y: 1 };
         this.invulnerabilityTimer = 0;
+        this.parryTimer = 0;
+        this.parryCallback = null;
         this.movementLockTimer = 0; // set by moves like the dash that take over movement
         this.animationTime = 0;
         this.isMoving = false;
@@ -68,6 +70,14 @@ export class Player {
     }
 
     takeDamage(amount, kind = 'melee', source) {
+        if (!this.isAlive) return;
+        if (this.parryTimer > 0) {
+            this.parryTimer = 0;
+            const parryCallback = this.parryCallback;
+            this.parryCallback = null;
+            parryCallback?.(source);
+            return;
+        }
         if (!this.canBeHit()) return;
         const previousHealth = this.health;
         this.health = Math.max(0, this.health - amount / this.resistance);
@@ -93,6 +103,11 @@ export class Player {
         this.invulnerabilityTimer = Math.max(this.invulnerabilityTimer, duration);
     }
 
+    startParry(duration, callback) {
+        this.parryTimer = Math.max(this.parryTimer, duration);
+        this.parryCallback = callback;
+    }
+
     // Used by upgrades. Raising max health also heals by the same amount; lowering it clamps current health.
     setStats({ maxHealth, speed, resistance, invulnerabilityDuration }) {
         const gained = Math.max(0, maxHealth - this.maxHealth);
@@ -110,6 +125,8 @@ export class Player {
     update(dt, input, arena, blockers) {
         this.animationTime += dt;
         this.invulnerabilityTimer = Math.max(0, this.invulnerabilityTimer - dt);
+        this.parryTimer = Math.max(0, this.parryTimer - dt);
+        if (this.parryTimer === 0) this.parryCallback = null;
         this.movementLockTimer = Math.max(0, this.movementLockTimer - dt);
         this.hitAnimationTimer = Math.max(0, this.hitAnimationTimer - dt);
         this.isMoving = false;

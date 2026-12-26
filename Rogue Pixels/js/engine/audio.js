@@ -72,6 +72,15 @@ export class AudioSystem {
         } else if (!sword) {
             notes.push({ start: base * 1.6 * chargeScale, end: base * 0.9, duration: 0.11, type: 'triangle', volume: 0.07 });
         }
+        if (behavior === 'parryCounter') {
+            notes.push({ start: 1040, end: 520, duration: 0.18, type: 'sine', volume: 0.12, delay: 0.025 });
+        } else if (behavior === 'returningBlades') {
+            notes.push({ start: 920, end: 420, duration: 0.16, type: 'triangle', volume: 0.08, delay: 0.05 });
+        } else if (behavior === 'trapArrow') {
+            notes.push({ start: 380, end: 180, duration: 0.18, type: 'square', volume: 0.07, delay: 0.04 });
+        } else if (behavior === 'daggerTempest') {
+            notes.push({ start: 220, end: 80, duration: 0.28, type: 'sawtooth', volume: 0.12, delay: 0.04 });
+        }
         if (slot === 'f') {
             notes.push({ start: 92, end: 48, duration: 0.34, type: 'sine', volume: 0.11 });
         }

@@ -1,5 +1,5 @@
 import { moveWithCollision } from '../../engine/collision.js';
-import { circleHitsRect, damageEnemies, degToRad, rotate, sectorHitsRect } from './geometry.js';
+import { circleHitsRect, damageEnemies, degToRad, lineHitsRect, rotate, sectorHitsRect } from './geometry.js';
 
 // Live attack effects. Each one has update(dt, world), render(ctx) and a `done` flag.
 // world = { enemies, arena, spawn(effect) } is provided by Game each frame.
@@ -87,7 +87,7 @@ export class Aegis {
 
 // One-time sector hit (sword slashes). After `delay` it lands, then fades out over `duration`.
 export class ArcSlash {
-    constructor({ origin, dir, range, arc, damage, delay = 0, duration, color, onHit }) {
+    constructor({ origin, dir, range, arc, damage, delay = 0, duration, color, onHit, knockbackMultiplier = 1 }) {
         this.onHit = onHit;
         this.origin = origin;
         this.dir = dir;
@@ -97,10 +97,12 @@ export class ArcSlash {
         this.delay = delay;
         this.duration = duration;
         this.color = color;
+        this.knockbackMultiplier = knockbackMultiplier;
 
         this.age = 0;
         this.landed = false;
         this.done = false;
+        this.alreadyHit = new Set();
         this.alreadyHit = new Set();
     }
 
@@ -109,7 +111,8 @@ export class ArcSlash {
         if (!this.landed && this.age >= this.delay) {
             this.landed = true;
             damageEnemies(world.enemies, this.alreadyHit, this.damage,
-                (enemy) => sectorHitsRect(this.origin, this.dir, this.range, this.arc, enemy), this.onHit, this.origin);
+                (enemy) => sectorHitsRect(this.origin, this.dir, this.range, this.arc, enemy),
+                this.onHit, this.origin, this.knockbackMultiplier);
         }
         if (this.age >= this.delay + this.duration) this.done = true;
     }
@@ -123,6 +126,50 @@ export class ArcSlash {
         ctx.lineWidth = 1;
         ctx.globalAlpha = this.landed ? 1 - (this.age - this.delay) / this.duration : 0.55;
         strokeSector(ctx, this.origin, this.dir, this.range, this.arc);
+        ctx.restore();
+    }
+}
+
+export class SwordThrust {
+    constructor({ origin, dir, range, width, damage, delay = 0, duration, color, onHit }) {
+        this.onHit = onHit;
+        this.origin = origin;
+        this.dir = dir;
+        this.range = range;
+        this.width = width;
+        this.damage = damage;
+        this.delay = delay;
+        this.duration = duration;
+        this.color = color;
+        this.age = 0;
+        this.landed = false;
+        this.done = false;
+        this.alreadyHit = new Set();
+    }
+
+    update(dt, world) {
+        this.age += dt;
+        if (!this.landed && this.age >= this.delay) {
+            this.landed = true;
+            damageEnemies(world.enemies, this.alreadyHit, this.damage,
+                (enemy) => lineHitsRect(this.origin, this.dir, this.range, this.width, enemy),
+                this.onHit, this.origin);
+        }
+        if (this.age >= this.delay + this.duration) this.done = true;
+    }
+
+    render(ctx) {
+        const windingUp = this.age < this.delay;
+        const reach = windingUp ? this.range * 0.18 : this.range;
+        const start = windingUp ? -reach : 0;
+        ctx.save();
+        ctx.translate(this.origin.x, this.origin.y);
+        ctx.rotate(Math.atan2(this.dir.y, this.dir.x));
+        ctx.globalAlpha = windingUp ? 0.38 : Math.max(0, 1 - (this.age - this.delay) / this.duration);
+        ctx.fillStyle = this.color;
+        ctx.fillRect(start, -this.width / 2, reach, this.width);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(start, -1, reach, 2);
         ctx.restore();
     }
 }
@@ -147,6 +194,7 @@ export class DashSlash {
 
     update(dt, world) {
         const step = Math.min(dt, this.duration - this.age);
+        const previousCenter = this.player.center;
         this.age += step;
 
         const distance = (this.distance * step) / this.duration;
@@ -154,8 +202,11 @@ export class DashSlash {
         world.arena.clamp(this.player);
 
         const origin = this.player.center;
+        const traveled = Math.hypot(origin.x - previousCenter.x, origin.y - previousCenter.y);
         damageEnemies(world.enemies, this.alreadyHit, this.damage,
-            (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy), this.onHit, origin);
+            (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy)
+                || lineHitsRect(previousCenter, this.dir, traveled + this.player.width,
+                    this.player.height + 8, enemy), this.onHit, origin);
 
         if (this.age >= this.duration) this.done = true;
     }
@@ -245,16 +296,22 @@ export class DaggerStep {
 
     update(dt, world) {
         const step = Math.max(0, Math.min(dt, this.dashDuration - this.age));
+        const previousCenter = this.player.center;
         if (step > 0) {
             const distance = this.distance * step / this.dashDuration;
-            moveWithCollision(this.player, this.dir.x * distance, this.dir.y * distance, world.enemies);
+            moveWithCollision(this.player, this.dir.x * distance, this.dir.y * distance, []);
             world.arena.clamp(this.player);
         }
         this.age += dt;
+        const center = this.player.center;
+        const traveled = Math.hypot(center.x - previousCenter.x, center.y - previousCenter.y);
+        damageEnemies(world.enemies, this.alreadyHit, this.damage,
+            (enemy) => lineHitsRect(previousCenter, this.dir, traveled + this.player.width,
+                this.player.height + 8, enemy), this.onHit, previousCenter);
         if (!this.landed && this.age >= this.dashDuration) {
             this.landed = true;
             const origin = this.player.center;
-            damageEnemies(world.enemies, new Set(), this.damage,
+            damageEnemies(world.enemies, this.alreadyHit, this.damage,
                 (enemy) => sectorHitsRect(origin, this.dir, this.range, this.arc, enemy), this.onHit, origin);
         }
         if (this.age >= this.dashDuration + this.slashDuration) this.done = true;
@@ -400,17 +457,21 @@ export class DaggerOrbit {
 
 // Repeated close-range strikes hit each nearby enemy once per dagger stroke.
 export class DaggerFlurry {
-    constructor({ player, damage, radius, hits, interval, color, onHit }) {
+    constructor({ player, dir = { x: 1, y: 0 }, damage, radius, hits, interval, color, onHit, repositionDistance = 0, protectOnFinish = 0 }) {
         this.onHit = onHit;
         this.player = player;
+        this.dir = dir;
         this.damage = damage;
         this.radius = radius;
         this.hits = hits;
         this.interval = interval;
         this.color = color;
+        this.repositionDistance = repositionDistance;
+        this.protectOnFinish = protectOnFinish;
 
         this.age = 0;
         this.ticks = 0;
+        this.finished = false;
         this.lifetime = (hits - 1) * interval + 0.14;
         this.done = false;
     }
@@ -422,6 +483,15 @@ export class DaggerFlurry {
             const center = this.player.center;
             damageEnemies(world.enemies, new Set(), this.damage,
                 (enemy) => circleHitsRect(center, this.radius, enemy), this.onHit, center);
+        }
+        if (!this.finished && this.age >= (this.hits - 1) * this.interval) {
+            this.finished = true;
+            if (this.repositionDistance > 0) {
+                moveWithCollision(this.player, -this.dir.x * this.repositionDistance,
+                    -this.dir.y * this.repositionDistance, []);
+                world.arena.clamp(this.player);
+            }
+            if (this.protectOnFinish) this.player.grantInvulnerability(this.protectOnFinish);
         }
         if (this.age >= this.lifetime) this.done = true;
     }
@@ -442,6 +512,163 @@ export class DaggerFlurry {
             ctx.moveTo(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner);
             ctx.lineTo(x + Math.cos(angle) * outer, y + Math.sin(angle) * outer);
             ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+export class ReturningBlades {
+    constructor({ player, dir, range, speed, damage, spread, returnCurve = 0, color, playstyle, onHit }) {
+        this.player = player;
+        this.directions = [rotate(dir, -degToRad(spread / 2)), rotate(dir, degToRad(spread / 2))];
+        this.range = range;
+        this.speed = speed;
+        this.damage = damage;
+        this.returnCurve = returnCurve;
+        this.color = color;
+        this.playstyle = playstyle;
+        this.onHit = onHit;
+        this.outboundDuration = range / speed;
+        this.age = 0;
+        this.alreadyHit = this.directions.map(() => [new Set(), new Set()]);
+        this.done = false;
+    }
+
+    bladePosition(index, age) {
+        const returning = age >= this.outboundDuration;
+        const progress = returning
+            ? Math.max(0, 1 - (age - this.outboundDuration) / this.outboundDuration)
+            : Math.min(1, age / this.outboundDuration);
+        const distance = this.range * progress;
+        const side = index === 0 ? -1 : 1;
+        const curve = returning ? Math.sin(progress * Math.PI) * this.returnCurve * side : 0;
+        const direction = this.directions[index];
+        return {
+            x: this.player.center.x + direction.x * distance - direction.y * curve,
+            y: this.player.center.y + direction.y * distance + direction.x * curve,
+            returning,
+        };
+    }
+
+    update(dt, world) {
+        const previousAge = this.age;
+        this.age = Math.min(this.outboundDuration * 2, this.age + dt);
+        const samples = Math.max(1, Math.ceil(this.speed * dt / 2));
+        for (let sample = 1; sample <= samples; sample++) {
+            const age = previousAge + (this.age - previousAge) * sample / samples;
+            for (let index = 0; index < this.directions.length; index++) {
+                const blade = this.bladePosition(index, age);
+                const pass = blade.returning ? 1 : 0;
+                damageEnemies(world.enemies, this.alreadyHit[index][pass], this.damage,
+                    (enemy) => circleHitsRect(blade, 3, enemy), this.onHit, this.player.center);
+            }
+        }
+        if (this.age >= this.outboundDuration * 2) this.done = true;
+    }
+
+    render(ctx) {
+        ctx.save();
+        for (let index = 0; index < this.directions.length; index++) {
+            const blade = this.bladePosition(index, this.age);
+            const direction = this.directions[index];
+            const angle = Math.atan2(direction.y, direction.x) + (blade.returning ? Math.PI : 0);
+            ctx.strokeStyle = this.color;
+            ctx.globalAlpha = 0.35;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(this.player.center.x, this.player.center.y);
+            ctx.lineTo(blade.x, blade.y);
+            ctx.stroke();
+            ctx.save();
+            ctx.globalAlpha = 1;
+            ctx.translate(Math.round(blade.x), Math.round(blade.y));
+            ctx.rotate(angle);
+            ctx.fillStyle = '#101820';
+            ctx.fillRect(-4, -2, 8, 4);
+            ctx.fillStyle = this.color;
+            ctx.fillRect(0, -1, 7, 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(3, -1, 3, 1);
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+}
+
+export class DaggerTempest {
+    constructor({
+        player, dir, damage, radius, hits, interval, range, arc, finalDamage, color, onHit,
+        protectOnFinish = 0, onShake,
+    }) {
+        this.player = player;
+        this.dir = dir;
+        this.damage = damage;
+        this.radius = radius;
+        this.hits = hits;
+        this.interval = interval;
+        this.range = range;
+        this.arc = arc;
+        this.finalDamage = finalDamage;
+        this.color = color;
+        this.onHit = onHit;
+        this.protectOnFinish = protectOnFinish;
+        this.onShake = onShake;
+        this.age = 0;
+        this.ticks = 0;
+        this.finalLanded = false;
+        this.spinDuration = (hits - 1) * interval;
+        this.lifetime = this.spinDuration + 0.28;
+        this.done = false;
+        this.finishHits = [new Set(), new Set()];
+    }
+
+    update(dt, world) {
+        this.age = Math.min(this.lifetime, this.age + dt);
+        while (this.ticks < this.hits && this.age >= this.ticks * this.interval) {
+            this.ticks += 1;
+            const center = this.player.center;
+            damageEnemies(world.enemies, new Set(), this.damage,
+                (enemy) => circleHitsRect(center, this.radius, enemy), this.onHit, center);
+        }
+        if (!this.finalLanded && this.age >= this.spinDuration + 0.06) {
+            this.finalLanded = true;
+            for (const [index, offset] of [-1, 1].entries()) {
+                const direction = rotate(this.dir, offset * degToRad(this.arc * 0.2));
+                const center = this.player.center;
+                damageEnemies(world.enemies, this.finishHits[index], this.finalDamage,
+                    (enemy) => sectorHitsRect(center, direction, this.range, this.arc * 0.65, enemy),
+                    this.onHit, center);
+            }
+            if (this.protectOnFinish) this.player.grantInvulnerability(this.protectOnFinish);
+            this.onShake?.(1.2, 0.12);
+        }
+        if (this.age >= this.lifetime) this.done = true;
+    }
+
+    render(ctx) {
+        const center = this.player.center;
+        const progress = Math.min(1, this.age / this.lifetime);
+        ctx.save();
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.75 * (1 - progress);
+        for (let index = 0; index < 8; index++) {
+            const angle = this.age * 18 + index * Math.PI / 4;
+            ctx.beginPath();
+            ctx.moveTo(center.x + Math.cos(angle) * 4, center.y + Math.sin(angle) * 4);
+            ctx.lineTo(center.x + Math.cos(angle) * this.radius, center.y + Math.sin(angle) * this.radius);
+            ctx.stroke();
+        }
+        if (this.finalLanded) {
+            ctx.globalAlpha = Math.max(0, 1 - (this.age - this.spinDuration - 0.06) / 0.22);
+            ctx.lineWidth = 4;
+            for (const offset of [-1, 1]) {
+                const direction = rotate(this.dir, offset * degToRad(this.arc * 0.2));
+                ctx.beginPath();
+                ctx.moveTo(center.x, center.y);
+                ctx.lineTo(center.x + direction.x * this.range, center.y + direction.y * this.range);
+                ctx.stroke();
+            }
         }
         ctx.restore();
     }
@@ -499,6 +726,88 @@ export class Burst {
             ctx.globalAlpha = 0.8 * (1 - progress);
             strokeRing(ctx, this.center, this.radius * progress * 0.72);
         }
+        ctx.restore();
+    }
+}
+
+export class GroundTrap {
+    constructor({
+        player, center, radius, duration, damage, color, onHit, charges = 1, pulseInterval = 0.3,
+        maxActive = 3, protectOnTrigger = 0, playstyle = 'Balanced',
+    }) {
+        this.player = player;
+        this.center = center;
+        this.radius = radius;
+        this.duration = duration;
+        this.damage = damage;
+        this.color = color;
+        this.onHit = onHit;
+        this.charges = Math.max(1, Math.floor(charges));
+        this.pulseInterval = pulseInterval;
+        this.protectOnTrigger = protectOnTrigger;
+        this.playstyle = playstyle;
+        this.age = 0;
+        this.triggerAge = 0;
+        this.pulses = 0;
+        this.triggered = false;
+        this.done = false;
+        this.player.activeTraps ??= new Set();
+        const trapLimit = Math.max(1, Math.floor(maxActive));
+        while (this.player.activeTraps.size >= trapLimit) {
+            this.player.activeTraps.values().next().value.expire();
+        }
+        this.player.activeTraps.add(this);
+    }
+
+    expire() {
+        this.done = true;
+        this.player.activeTraps.delete(this);
+    }
+
+    update(dt, world) {
+        this.age += dt;
+        if (!this.triggered && world.enemies.some((enemy) => enemy.isAlive
+            && circleHitsRect(this.center, this.radius, enemy))) {
+            this.triggered = true;
+            this.triggerAge = 0;
+            if (this.protectOnTrigger) this.player.grantInvulnerability(this.protectOnTrigger);
+        }
+
+        if (this.triggered) {
+            this.triggerAge += dt;
+            while (this.pulses < this.charges && this.triggerAge >= this.pulses * this.pulseInterval) {
+                this.pulses += 1;
+                damageEnemies(world.enemies, new Set(), this.damage,
+                    (enemy) => circleHitsRect(this.center, this.radius, enemy), this.onHit, this.center);
+            }
+            if (this.pulses >= this.charges
+                && this.triggerAge >= (this.charges - 1) * this.pulseInterval + 0.2) this.expire();
+        } else if (this.age >= this.duration) {
+            this.expire();
+        }
+    }
+
+    render(ctx) {
+        const colors = {
+            Berserker: '#ff7043',
+            Balanced: '#80deea',
+            Mage: '#b388ff',
+            Paladin: '#ffd45a',
+        };
+        const color = colors[this.playstyle] ?? this.color;
+        const pulse = this.triggered ? 1 + Math.sin(this.triggerAge * 20) * 0.25 : 1;
+        ctx.save();
+        ctx.globalAlpha = this.triggered ? 0.8 : 0.55;
+        ctx.fillStyle = '#10131a';
+        ctx.fillRect(Math.round(this.center.x) - 7, Math.round(this.center.y) - 7, 14, 14);
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(this.center.x) - 5, Math.round(this.center.y) - 1, 10, 2);
+        ctx.fillRect(Math.round(this.center.x) - 1, Math.round(this.center.y) - 5, 2, 10);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        strokeRing(ctx, this.center, this.radius * 0.72 * pulse);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(this.center.x) - 1, Math.round(this.center.y) - 1, 3, 3);
         ctx.restore();
     }
 }
@@ -694,14 +1003,16 @@ export class MagicStorm {
 
 // Sector that grows from origin to `range`. Each enemy is hit once, when the wavefront reaches it.
 export class Shockwave {
-    constructor({ origin, dir, range, arc, damage, duration, color, onHit }) {
+    constructor({ origin, dir, range, arc, damage, duration, delay = 0, color, onHit, onStart }) {
         this.onHit = onHit;
+        this.onStart = onStart;
         this.origin = origin;
         this.dir = dir;
         this.range = range;
         this.arc = arc;
         this.damage = damage;
         this.duration = duration;
+        this.delay = delay;
         this.color = color;
 
         this.age = 0;
@@ -710,18 +1021,30 @@ export class Shockwave {
     }
 
     get progress() {
-        return Math.min(1, this.age / this.duration);
+        return Math.max(0, Math.min(1, (this.age - this.delay) / this.duration));
     }
 
     update(dt, world) {
+        const previousAge = this.age;
         this.age += dt;
+        if (previousAge < this.delay && this.age >= this.delay) this.onStart?.();
+        if (this.age < this.delay) return;
         const reach = this.range * this.progress;
         damageEnemies(world.enemies, this.alreadyHit, this.damage,
             (enemy) => sectorHitsRect(this.origin, this.dir, reach, this.arc, enemy), this.onHit, this.origin);
-        if (this.age >= this.duration) this.done = true;
+        if (this.age >= this.delay + this.duration) this.done = true;
     }
 
     render(ctx) {
+        if (this.age < this.delay) {
+            ctx.save();
+            ctx.globalAlpha = 0.3 + Math.sin(this.age * 18) * 0.1;
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 2;
+            strokeSector(ctx, this.origin, this.dir, this.range, this.arc);
+            ctx.restore();
+            return;
+        }
         const reach = this.range * this.progress;
         ctx.save();
         ctx.fillStyle = this.color;
@@ -737,24 +1060,29 @@ export class Shockwave {
 
 // Drops single-point strikes at random spots in a disc around center for `duration` seconds.
 export class RainOfArrows {
-    constructor({ center, radius, duration, interval, damage, strikeRadius, color, onHit }) {
+    constructor({ center, radius, duration, interval, damage, strikeRadius, color, onHit, delay = 0, maxStrikes = 24 }) {
         this.onHit = onHit;
         this.center = center;
         this.radius = radius;
         this.duration = duration;
+        this.delay = delay;
         this.interval = interval;
         this.damage = damage;
         this.strikeRadius = strikeRadius;
         this.color = color;
+        this.maxStrikes = Math.max(1, Math.floor(maxStrikes));
 
         this.age = 0;
         this.nextStrikeAt = 0;
+        this.strikes = 0;
         this.done = false;
     }
 
     update(dt, world) {
         this.age += dt;
-        while (this.nextStrikeAt < this.duration && this.age >= this.nextStrikeAt) {
+        const activeAge = this.age - this.delay;
+        while (this.strikes < this.maxStrikes && this.nextStrikeAt < this.duration && activeAge >= this.nextStrikeAt) {
+            this.strikes += 1;
             this.nextStrikeAt += this.interval;
             const angle = Math.random() * Math.PI * 2;
             const distance = this.radius * Math.sqrt(Math.random());
@@ -776,18 +1104,19 @@ export class RainOfArrows {
                 onHit: this.onHit,
             }));
         }
-        if (this.age >= this.duration) this.done = true;
+        if (this.age >= this.delay + this.duration) this.done = true;
     }
 
     render(ctx) {
+        const progress = Math.max(0, Math.min(1, (this.age - this.delay) / this.duration));
         ctx.save();
         ctx.strokeStyle = this.color;
         ctx.lineWidth = 1;
-        ctx.globalAlpha = 0.35 * (1 - this.age / this.duration);
+        ctx.globalAlpha = 0.35 * (1 - progress);
         strokeRing(ctx, this.center, this.radius);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1;
-        ctx.globalAlpha = 0.65 * (1 - this.age / this.duration);
+        ctx.globalAlpha = 0.65 * (1 - progress);
         strokeRing(ctx, this.center, this.radius * 0.94);
         ctx.restore();
     }

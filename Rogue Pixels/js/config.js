@@ -51,34 +51,34 @@ export const CONFIG = {
         sword: {
             name: 'Sword',
             moveset: {
-                m1: { name: 'Slash', behavior: 'slash', trigger: 'hold', damage: 25, cooldown: 0.4, range: 31.5, arc: 90, duration: 0.15, color: 'rgba(255, 255, 255, 0.6)' },
-                m2: { name: 'Heavy', behavior: 'slash', trigger: 'press', damage: 50, cooldown: 1.2, range: 22, arc: 120, delay: 0.25, duration: 0.2, color: 'rgba(255, 213, 79, 0.7)' },
-                q: { name: 'Dash', behavior: 'dashSlash', trigger: 'press', damage: 30, cooldown: 3, range: 16, arc: 120, distance: 56, duration: 0.15, color: 'rgba(129, 212, 250, 0.7)' },
-                e: { name: 'Spin', behavior: 'spin', trigger: 'press', damage: 15, cooldown: 5, radius: 26, hits: 3, interval: 0.2, color: 'rgba(255, 255, 255, 0.4)' },
-                r: { name: 'Slam', behavior: 'slam', trigger: 'press', damage: 60, cooldown: 6, radius: 48, delay: 0.35, duration: 0.2, color: 'rgba(255, 138, 101, 0.7)' },
-                f: { name: 'Shockwave', behavior: 'shockwave', trigger: 'press', damage: 90, cooldown: 15, range: 96, arc: 150, duration: 0.5, color: 'rgba(255, 255, 255, 0.8)' },
+                m1: { name: 'Blade Combo', description: 'Chain three directional cuts; the third deals more damage and knocks enemies farther back.', behavior: 'swordCombo', trigger: 'hold', damage: 22, cooldown: 0.34, comboReset: 0.82, range: 31, arc: 88, finisherDamageMultiplier: 1.65, finisherKnockbackMultiplier: 1.45, finisherArc: 132, duration: 0.14, color: 'rgba(255, 255, 255, 0.72)' },
+                m2: { name: 'Piercing Thrust', description: 'Wind up, then pierce every enemy in a narrow line.', behavior: 'swordThrust', trigger: 'press', damage: 44, cooldown: 1.35, range: 66, width: 8, delay: 0.24, duration: 0.2, color: '#ffe082' },
+                q: { name: 'Rising Dash', description: 'Lunge forward, damaging enemies along the path and at the landing cut.', behavior: 'dashSlash', trigger: 'press', damage: 34, cooldown: 3.2, range: 20, arc: 110, distance: 58, duration: 0.17, color: 'rgba(129, 212, 250, 0.8)' },
+                e: { name: 'Parry Counter', description: 'Briefly parry an incoming hit and answer with a powerful slash.', behavior: 'parryCounter', trigger: 'press', damage: 54, cooldown: 5.5, duration: 0.52, counterRange: 43, counterArc: 120, color: 'rgba(255, 213, 79, 0.85)' },
+                r: { name: 'Circular Cleave', description: 'Sweep around yourself to strike nearby enemies.', behavior: 'swordCleave', trigger: 'press', damage: 38, cooldown: 6.5, radius: 38, delay: 0.12, duration: 0.24, color: 'rgba(255, 255, 255, 0.68)' },
+                f: { name: 'Final Rupture', description: 'Raise your blade, then send a heavy shockwave through the area ahead.', behavior: 'shockwave', trigger: 'press', damage: 108, cooldown: 18, range: 112, arc: 125, delay: 0.52, duration: 0.42, screenShake: 2.5, color: 'rgba(255, 213, 79, 0.9)' },
             },
         },
         bow: {
             name: 'Bow',
             moveset: {
-                m1: { name: 'Arrow', behavior: 'arrow', trigger: 'hold', damage: 20, cooldown: 0.35, speed: 320, maxDistance: 260, color: '#d7ccc8' },
-                m2: { name: 'Charged', behavior: 'chargedArrow', trigger: 'charge', minDamage: 20, maxDamage: 80, minSpeed: 240, maxSpeed: 480, maxCharge: 1, maxDistance: 340, cooldown: 0.6, color: '#ffe082' },
-                q: { name: 'Triple', behavior: 'volley', trigger: 'press', damage: 15, cooldown: 4, count: 3, spread: 12, speed: 300, maxDistance: 260, color: '#d7ccc8' },
-                e: { name: 'Explosive', behavior: 'explosiveArrow', trigger: 'press', damage: 20, cooldown: 5, speed: 280, maxDistance: 280, explosionRadius: 40, explosionDamage: 45, color: '#ff8a65' },
-                r: { name: 'Piercing', behavior: 'piercingArrow', trigger: 'press', damage: 35, cooldown: 6, speed: 420, maxDistance: 340, pierce: 2, color: '#b39ddb' },
-                f: { name: 'Rain', behavior: 'rain', trigger: 'press', damage: 15, cooldown: 20, range: 220, radius: 56, duration: 2.5, interval: 0.1, strikeRadius: 6, color: 'rgba(215, 204, 200, 0.8)' },
+                m1: { name: 'Quick Shot', description: 'Fire a fast arrow straight toward your aim.', behavior: 'arrow', trigger: 'hold', damage: 20, cooldown: 0.35, speed: 320, maxDistance: 260, color: '#d7ccc8' },
+                m2: { name: 'Piercing Charge', description: 'Draw and release a charged arrow that pierces enemies.', behavior: 'chargedArrow', trigger: 'charge', minDamage: 20, maxDamage: 80, minSpeed: 240, maxSpeed: 480, maxCharge: 1, maxDistance: 340, pierce: 2, cooldown: 0.8, color: '#ffe082' },
+                q: { name: 'Arrow Fan', description: 'Fan several independent arrows across a wide angle.', behavior: 'volley', trigger: 'press', damage: 15, cooldown: 4, count: 3, spread: 12, speed: 300, maxDistance: 260, color: '#d7ccc8' },
+                e: { name: 'Hunter\'s Trap', description: 'Plant a hidden trap that damages and slows the first enemy to enter.', behavior: 'trapArrow', trigger: 'press', damage: 0, cooldown: 5, speed: 260, maxDistance: 180, trapDamage: 28, trapRadius: 22, trapDuration: 8, trapCharges: 1, maxActiveTraps: 3, slow: 0.65, slowDuration: 1.2, color: '#ff8a65' },
+                r: { name: 'Splitting Arrow', description: 'Split an arrow in flight into three independently tracked shots.', behavior: 'splittingArrow', trigger: 'press', damage: 34, cooldown: 6, speed: 380, maxDistance: 300, splitDistance: 96, splitCount: 3, splitSpread: 18, splitDamageMultiplier: 0.58, color: '#b39ddb' },
+                f: { name: 'Arrowfall', description: 'Mark a large area, then rain a capped number of arrows into it.', behavior: 'rain', trigger: 'press', damage: 15, cooldown: 20, range: 220, radius: 56, delay: 0.55, duration: 2.5, interval: 0.12, maxStrikes: 22, strikeRadius: 7, color: 'rgba(215, 204, 200, 0.8)' },
             },
         },
         dualDaggers: {
             name: 'Dual Daggers',
             moveset: {
-                m1: { name: 'Twin Flick', behavior: 'slash', trigger: 'hold', damage: 9, cooldown: 0.18, range: 13, arc: 100, duration: 0.07, color: 'rgba(230, 245, 255, 0.75)' },
-                m2: { name: 'Crosscut', behavior: 'daggerCrosscut', trigger: 'press', damage: 13, cooldown: 0.9, range: 18, arc: 150, delay: 0.04, duration: 0.18, color: 'rgba(255, 255, 255, 0.85)' },
-                q: { name: 'Flash Step', behavior: 'daggerStep', trigger: 'press', damage: 18, cooldown: 2.4, range: 15, arc: 110, distance: 54, dashDuration: 0.14, duration: 0.24, color: 'rgba(129, 212, 250, 0.8)' },
-                e: { name: 'Orbiting Blades', behavior: 'daggerOrbit', trigger: 'press', damage: 8, cooldown: 4.5, radius: 19, hits: 4, interval: 0.14, color: 'rgba(220, 235, 245, 0.8)' },
-                r: { name: 'Twin Flurry', behavior: 'flurry', trigger: 'press', damage: 6, cooldown: 6.5, radius: 22, hits: 6, interval: 0.075, color: 'rgba(200, 225, 255, 0.85)' },
-                f: { name: 'Dagger Tempest', behavior: 'spin', trigger: 'press', damage: 8, cooldown: 16, radius: 34, hits: 10, interval: 0.065, color: 'rgba(255, 255, 255, 0.9)' },
+                m1: { name: 'Alternating Strikes', description: 'Rapidly alternate left- and right-hand cuts; continue the combo by striking again.', behavior: 'slash', trigger: 'hold', damage: 10, cooldown: 0.17, range: 14, arc: 100, duration: 0.07, color: 'rgba(230, 245, 255, 0.82)' },
+                m2: { name: 'Cross Slash', description: 'Cross both daggers in a two-part X-shaped strike.', behavior: 'daggerCrosscut', trigger: 'press', damage: 17, cooldown: 0.95, range: 21, arc: 150, delay: 0.04, duration: 0.2, color: 'rgba(255, 255, 255, 0.9)' },
+                q: { name: 'Shadow Dash', description: 'Dash through enemies, striking along the path and becoming briefly untouchable.', behavior: 'daggerStep', trigger: 'press', damage: 21, cooldown: 2.5, range: 16, arc: 110, distance: 56, dashDuration: 0.14, duration: 0.24, color: 'rgba(129, 212, 250, 0.85)' },
+                e: { name: 'Returning Blades', description: 'Throw both daggers outward; each blade can hit again on its return.', behavior: 'returningBlades', trigger: 'press', damage: 14, cooldown: 4.5, range: 58, speed: 230, spread: 22, color: 'rgba(220, 235, 245, 0.9)' },
+                r: { name: 'Flurry', description: 'Deliver a rapid series of close-range strikes, each with independent hit detection.', behavior: 'flurry', trigger: 'press', damage: 7, cooldown: 6.5, radius: 24, hits: 7, interval: 0.075, color: 'rgba(200, 225, 255, 0.9)' },
+                f: { name: 'Thousand Cuts', description: 'Spin through a rapid assault, then finish with a powerful outward cross-slash.', behavior: 'daggerTempest', trigger: 'press', damage: 8, finalDamage: 38, cooldown: 17, radius: 36, hits: 10, interval: 0.065, range: 45, arc: 125, duration: 0.9, screenShake: 0.12, color: 'rgba(255, 255, 255, 0.95)' },
             },
         },
         warhammer: {
@@ -120,16 +120,19 @@ export const CONFIG = {
             cooldownMultiplier: 1,
             abilities: {
                 sword: {
-                    m2: { name: 'Measured Cut', arc: 135, delay: 0.18 },
-                    q: { name: 'Lunge', distance: 64 },
+                    m1: { finisherGuardDuration: 0.22 },
+                    m2: { name: 'Measured Thrust', stunDuration: 0.24 },
+                    q: { name: 'Measured Rising Dash', stunDuration: 0.18 },
                 },
                 bow: {
-                    m1: { name: 'Quickshot', cooldown: 0.32 },
-                    q: { name: 'Wide Volley', count: 4, spread: 16 },
+                    m2: { name: 'Steady Piercing Charge', pierce: 3, maxCharge: 1.2, description: 'Charge a controlled arrow that can pass through several enemies.' },
+                    q: { name: 'Suppressive Fan', count: 4, spread: 16, slow: 0.55, slowDuration: 0.7, description: 'Slow a line of enemies with a broad fan of arrows.' },
+                    e: { name: 'Double Hunter Trap', trapCharges: 2, trapInterval: 0.28, description: 'Each trap pulses twice to catch enemies entering in succession.' },
                 },
                 dualDaggers: {
-                    q: { name: 'Long Flash Step', distance: 66, arc: 125 },
-                    r: { name: 'Measured Flurry', radius: 27, hits: 5, interval: 0.1 },
+                    m2: { name: 'Measured Cross Slash', stunDuration: 0.22, description: 'Interrupt enemies with a deliberate two-stage crosscut.' },
+                    e: { name: 'Measured Return', lifesteal: 0.08, description: 'Recover a small amount of health when either returning blade hits.' },
+                    r: { name: 'Measured Flurry', radius: 27, hits: 5, interval: 0.1, repositionDistance: 16, description: 'Finish the flurry with a short backward evasive step.' },
                 },
                 warhammer: {
                     m2: { name: 'Measured Quake', behavior: 'hammerBlast', range: 92, radius: 22, damage: 76, delay: 0.22, color: '#80deea' },
@@ -148,18 +151,20 @@ export const CONFIG = {
             cooldownMultiplier: 0.65,
             abilities: {
                 sword: {
-                    m1: { name: 'Ravaging Slash', arc: 110 },
-                    m2: { name: 'Cleave', behavior: 'slam', trigger: 'press', damage: 40, cooldown: 2, radius: 36, delay: 0.1, duration: 0.2, color: 'rgba(239, 83, 80, 0.7)' },
-                    q: { name: 'Blood Rush', distance: 68, damage: 36 },
+                    m1: { name: 'Ravaging Combo', description: 'The third strike becomes a brutal wide cleave.', finisherArc: 170, finisherDamageMultiplier: 1.8 },
+                    e: { name: 'Reckless Counter', description: 'Give up the parry window for an immediate high-risk slash.', behavior: 'recklessCounter', damage: 72, range: 54, arc: 150, delay: 0.05, duration: 0.18, color: '#ff6049' },
+                    q: { name: 'Blood Rush', distance: 68, damage: 36, burnDamage: 4, burnDuration: 1.8 },
                 },
                 bow: {
-                    m2: { name: 'Barrage', behavior: 'volley', trigger: 'press', damage: 12, cooldown: 3, count: 5, spread: 8, speed: 300, maxDistance: 260, color: '#ffe082' },
+                    m1: { name: 'Berserker Burst', behavior: 'rapidArrowBurst', trigger: 'hold', damage: 8, cooldown: 0.42, count: 3, burstInterval: 0.075, speed: 310, maxDistance: 250, color: '#ff7043', description: 'Release three quick shots in a tight, timed burst.' },
+                    q: { name: 'Blast Fan', behavior: 'volley', trigger: 'press', damage: 12, cooldown: 3, count: 5, spread: 10, speed: 300, maxDistance: 220, explosionRadius: 20, explosionDamage: 18, color: '#ff7043', description: 'Send an explosive spread at nearby groups.' },
                     r: { name: 'Sunder Shot', damage: 42, pierce: 3 },
                 },
                 dualDaggers: {
                     m1: { name: 'Frenzy Flurry', cooldown: 0.14, arc: 125 },
-                    m2: { name: 'Rupture', behavior: 'slam', damage: 28, radius: 25, delay: 0.06, duration: 0.16, color: 'rgba(239, 83, 80, 0.85)' },
-                    q: { name: 'Raging Step', distance: 72, range: 18 },
+                    m2: { name: 'Rupture Crosscut', description: 'The crossing cut leaves a burning wound.', burnDamage: 5, burnDuration: 1.5, color: 'rgba(239, 83, 80, 0.85)' },
+                    q: { name: 'Raging Step', distance: 72, range: 18, burnDamage: 5, burnDuration: 1.5 },
+                    r: { name: 'Bloodstorm Flurry', hits: 9, interval: 0.065, description: 'Add two rapid strikes to the close-range flurry.' },
                 },
                 warhammer: {
                     m1: { name: 'Frenzy Swing', behavior: 'spin', damage: 18, cooldown: 0.55, delay: 0, radius: 27, hits: 2, interval: 0.16, color: '#ff7043' },
@@ -178,17 +183,19 @@ export const CONFIG = {
             cooldownMultiplier: 1,
             abilities: {
                 sword: {
-                    m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
-                    e: { name: 'Sanctified Spin', damage: 18, radius: 30 },
+                    m2: { name: 'Sanctified Thrust', stunDuration: 0.35, color: '#ffd45a' },
+                    e: { name: 'Aegis Parry', protectOnCounter: 0.5, color: '#ffd45a' },
+                    r: { name: 'Sanctified Cleave', description: 'Cleave nearby enemies and gain a brief ward when the strike connects.', protectOnHit: 0.24, color: '#ffd45a' },
                 },
                 bow: {
-                    m2: { name: 'Aegis', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
+                    m2: { name: 'Aegis', description: 'Hold a defensive stance that blocks incoming damage.', behavior: 'guard', trigger: 'press', duration: 1.5, cooldown: 6, color: 'rgba(255, 202, 40, 0.9)' },
                     q: { name: 'Ward Volley', damage: 18, count: 4, spread: 10 },
+                    e: { name: 'Sanctuary Trap', trapCharges: 2, protectOnTrigger: 0.35, description: 'Trap enemies in a ward that briefly protects you when triggered.' },
+                    f: { name: 'Holy Barrage', protectOnHit: 0.1, description: 'Arrowfall impacts briefly shield you as they strike.' },
                 },
                 dualDaggers: {
-                    m2: { name: 'Aegis Cross', behavior: 'guard', trigger: 'press', duration: 1.1, cooldown: 5, color: 'rgba(255, 202, 40, 0.9)' },
-                    q: { name: 'Stunning Step', distance: 46, stunDuration: 0.55 },
-                    e: { name: 'Sanctified Blades', radius: 25, hits: 3, interval: 0.2 },
+                    q: { name: 'Sanctified Shadow Dash', protectOnHit: 0.22, color: '#ffd45a', description: 'A successful dash strike grants a brief protective window.' },
+                    r: { name: 'Sanctified Flurry', protectOnFinish: 0.3, color: '#ffd45a', description: 'Finish the close-range combo with a brief protective ward.' },
                 },
                 warhammer: {
                     m2: { name: 'Aegis Stance', behavior: 'guard', trigger: 'press', duration: 1.1, delay: 0, cooldown: 4.5, color: '#ffc928' },
@@ -208,16 +215,19 @@ export const CONFIG = {
             cooldownMultiplier: 1,
             abilities: {
                 sword: {
-                    q: { name: 'Runed Lunge', damage: 36, range: 20, arc: 135 },
-                    r: { name: 'Arcane Slam', radius: 54, delay: 0.25 },
+                    m2: { name: 'Runed Thrust', description: 'Pierce a line of enemies and leave a slowing arcane zone.', behavior: 'arcaneThrust', zoneRadius: 18, zoneDuration: 1.2, zoneInterval: 0.4, zoneDamage: 12, slow: 0.72, slowDuration: 0.8, color: '#b388ff' },
+                    r: { name: 'Arcane Cleave', description: 'Cleave nearby enemies and leave a lingering damage zone.', behavior: 'arcaneCleave', zoneRadius: 30, zoneDuration: 1.35, zoneInterval: 0.45, zoneDamage: 11, color: '#b388ff' },
+                    e: { name: 'Runic Parry', description: 'Parry a hit, then detonate an arcane burst around its source.', behavior: 'arcaneParry', counterBehavior: 'magicBurst', counterRadius: 24, counterRange: 30, counterArc: 110, color: '#b388ff' },
                 },
                 bow: {
-                    q: { name: 'Arcane Volley', count: 4, spread: 10, damage: 18 },
-                    r: { name: 'Runed Piercer', damage: 42, pierce: 3 },
+                    q: { name: 'Arcane Volley', description: 'Launch a controlled spread of four arcane arrows.', count: 4, spread: 10, damage: 18 },
+                    e: { name: 'Runic Trap', trapCharges: 4, trapInterval: 0.3, trapRadius: 26, slow: 0.5, slowDuration: 1, description: 'A rune trap pulses four times to control the area around it.' },
+                    f: { name: 'Elemental Arrowfall', stunDuration: 0.12, description: 'A warning-marked storm briefly interrupts enemies with each impact.' },
+                    r: { name: 'Runed Splitter', damage: 42, pierce: 2, splitSpread: 12, splitCount: 4, description: 'Split into four tightly guided arcane arrows.' },
                 },
                 dualDaggers: {
-                    q: { name: 'Arcane Cut', behavior: 'shockwave', range: 58, arc: 90, duration: 0.24, color: 'rgba(179, 136, 255, 0.9)' },
-                    r: { name: 'Runed Flurry', behavior: 'blast', range: 112, radius: 26, damage: 34, delay: 0.22, duration: 0.2, color: 'rgba(179, 136, 255, 0.9)' },
+                    m2: { name: 'Arcane Crosscut', behavior: 'arcaneCrosscut', range: 48, spreadAngle: 22, slow: 0.58, slowDuration: 1, color: 'rgba(179, 136, 255, 0.9)', description: 'Release two diverging arcane waves that slow enemies they catch.' },
+                    e: { name: 'Runed Returning Blades', returnCurve: 18, spread: 38, slow: 0.62, slowDuration: 0.8, color: 'rgba(179, 136, 255, 0.9)', description: 'Arcane blades sweep a curved path on their return and slow targets.' },
                 },
                 warhammer: {
                     m2: { name: 'Runic Fissure', behavior: 'hammerBlast', range: 122, radius: 24, damage: 78, delay: 0.38, color: '#b388ff' },
@@ -238,11 +248,11 @@ export const CONFIG = {
                     color: '#ff7043',
                     imbue: { burnDamage: 4, burnDuration: 2 },
                     spells: {
-                        m2: { name: 'Fireball', behavior: 'explosiveArrow', trigger: 'press', damage: 10, cooldown: 2.5, speed: 220, maxDistance: 240, explosionRadius: 34, explosionDamage: 35, burnDamage: 6, burnDuration: 2, color: '#ff5722' },
-                        q: { name: 'Flame Wave', behavior: 'shockwave', trigger: 'press', damage: 30, cooldown: 4, range: 64, arc: 70, duration: 0.35, burnDamage: 8, burnDuration: 3, color: 'rgba(255, 112, 67, 0.9)' },
+                        m2: { name: 'Fireball', description: 'Charge and launch an explosive fireball that burns nearby enemies.', behavior: 'explosiveArrow', trigger: 'press', damage: 10, cooldown: 2.5, speed: 220, maxDistance: 240, explosionRadius: 34, explosionDamage: 35, burnDamage: 6, burnDuration: 2, color: '#ff5722' },
+                        q: { name: 'Flame Wave', description: 'Send a burning shockwave forward to clear a path.', behavior: 'shockwave', trigger: 'press', damage: 30, cooldown: 4, range: 64, arc: 70, duration: 0.35, burnDamage: 8, burnDuration: 3, color: 'rgba(255, 112, 67, 0.9)' },
                         e: { name: 'Nova', behavior: 'slam', trigger: 'press', damage: 30, cooldown: 6, radius: 42, delay: 0.1, duration: 0.3, burnDamage: 8, burnDuration: 3, color: 'rgba(255, 171, 64, 0.9)' },
-                        r: { name: 'Meteor', behavior: 'blast', trigger: 'press', damage: 90, cooldown: 10, range: 180, radius: 44, delay: 0.7, duration: 0.4, burnDamage: 10, burnDuration: 3, color: 'rgba(244, 67, 54, 0.9)' },
-                        f: { name: 'Firestorm', behavior: 'rain', trigger: 'press', damage: 18, cooldown: 20, range: 200, radius: 56, duration: 2.5, interval: 0.1, strikeRadius: 10, burnDamage: 8, burnDuration: 2, color: 'rgba(255, 112, 67, 0.9)' },
+                        r: { name: 'Meteor', description: 'Call a delayed meteor strike onto your aimed location.', behavior: 'blast', trigger: 'press', damage: 90, cooldown: 10, range: 180, radius: 44, delay: 0.7, duration: 0.4, burnDamage: 10, burnDuration: 3, color: 'rgba(244, 67, 54, 0.9)' },
+                        f: { name: 'Firestorm', description: 'Mark a broad area and rain burning impacts into it.', behavior: 'rain', trigger: 'press', damage: 18, cooldown: 20, range: 200, radius: 56, duration: 2.5, interval: 0.1, strikeRadius: 10, burnDamage: 8, burnDuration: 2, color: 'rgba(255, 112, 67, 0.9)' },
                     },
                 },
                 ice: {

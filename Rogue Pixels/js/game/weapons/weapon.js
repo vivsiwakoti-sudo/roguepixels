@@ -53,6 +53,8 @@ export class Weapon {
         this.charging = null; // { slot, time } while a charge attack is held
         this.visualAttack = null;
         this.daggerSide = 1;
+        this.comboStage = 0;
+        this.comboTimer = 0;
     }
 
     // name and color are undefined for weapons without elements.
@@ -76,6 +78,7 @@ export class Weapon {
                 : 0,
             attack: attack
                 ? {
+                        ...attack,
                     slot: attack.slot,
                     charge: attack.charge,
                     progress: Math.min(attack.age / attack.duration, 1),
@@ -127,6 +130,8 @@ export class Weapon {
         for (const slot of this.allSlots) {
             slot.cooldownRemaining = Math.max(0, slot.cooldownRemaining - dt);
         }
+        this.comboTimer = Math.max(0, this.comboTimer - dt);
+        if (this.comboTimer === 0) this.comboStage = 0;
         if (this.charging) this.charging.time += dt;
         this.updateVisuals(dt);
     }
@@ -136,6 +141,21 @@ export class Weapon {
             this.visualAttack.age += dt;
             if (this.visualAttack.age >= this.visualAttack.duration) this.visualAttack = null;
         }
+    }
+
+    showCounter(direction, counterBehavior) {
+        const duration = 0.22;
+        this.visualAttack = {
+            slot: 'e',
+            name: 'Counter',
+            behavior: 'counter',
+            counterBehavior,
+            age: 0,
+            duration,
+            actionDuration: duration,
+            totalDuration: duration,
+            direction: { x: direction.x, y: direction.y },
+        };
     }
 
     // Returns the effects started this frame. ctx = { player, dir, aimPoint }.
@@ -168,29 +188,27 @@ export class Weapon {
 
     fire(slot, ctx, charge = 0) {
         slot.cooldownRemaining = slot.attack.cooldown;
-        const actionDuration = visualDuration(slot.attack);
+        let attack = slot.attack;
+        if (this.name === 'Sword' && slot.key === 'm1' && attack.behavior === 'swordCombo') {
+            attack = { ...attack, comboStage: this.comboTimer > 0 ? (this.comboStage + 1) % 3 : 0 };
+            this.comboStage = attack.comboStage;
+            this.comboTimer = attack.comboReset;
+        }
+        const actionDuration = visualDuration(attack);
         this.visualAttack = {
+            ...attack,
             slot: slot.key,
             charge,
             age: 0,
-            delay: slot.attack.delay ?? 0,
+            delay: attack.delay ?? 0,
             actionDuration,
-            totalDuration: Math.max(0.16, (slot.attack.delay ?? 0) + actionDuration),
-            behavior: slot.attack.behavior,
-            name: slot.attack.name,
-            range: slot.attack.range,
-            arc: slot.attack.arc,
-            radius: slot.attack.radius,
-            distance: slot.attack.distance,
-            hits: slot.attack.hits,
-            interval: slot.attack.interval,
-            color: slot.attack.color,
+            totalDuration: Math.max(0.16, (attack.delay ?? 0) + actionDuration),
             side: this.daggerSide,
             direction: ctx.dir ? { x: ctx.dir.x, y: ctx.dir.y } : { x: ctx.player.facing.x, y: ctx.player.facing.y },
         };
         this.visualAttack.duration = this.visualAttack.totalDuration;
         if (this.name === 'Dual Daggers' && slot.key === 'm1') this.daggerSide *= -1;
-        const effects = BEHAVIORS[slot.attack.behavior](slot.attack, {
+        const effects = BEHAVIORS[attack.behavior](attack, {
             ...ctx,
             charge,
             playstyle: this.playstyle,
@@ -216,7 +234,7 @@ export class Weapon {
                 if (enemy.stunTimer > previousStatuses.stun) this.audio?.playStatus('stun');
             };
         }
-        this.audio?.playWeapon(this.name, slot.key, charge, slot.attack.behavior);
+        this.audio?.playWeapon(this.name, slot.key, charge, attack.behavior);
         return effects;
     }
 }

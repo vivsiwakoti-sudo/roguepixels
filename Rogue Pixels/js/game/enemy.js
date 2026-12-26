@@ -127,7 +127,7 @@ export class Enemy {
         return this.health > 0 && !this.isDying;
     }
 
-    takeDamage(amount, type = 'normal', source) {
+    takeDamage(amount, type = 'normal', source, knockbackMultiplier = 1) {
         if (!this.isAlive || amount <= 0) return 0;
         const previousHealth = this.health;
         this.health = Math.max(0, this.health - amount);
@@ -137,7 +137,7 @@ export class Enemy {
         this.addDamageNumber(damageDealt, type);
         if (type !== 'burn' && type !== 'poison') {
             this.hitFlashTimer = HIT_FLASH_DURATION;
-            this.applyKnockback(source);
+            this.applyKnockback(source, knockbackMultiplier);
         }
         if (this.health === 0) this.beginDeath();
         this.onDamage?.({ type, damageDealt, source });
@@ -302,13 +302,13 @@ export class Enemy {
         this.damageNumbers = this.damageNumbers.filter((number) => number.age < DAMAGE_NUMBER_DURATION);
     }
 
-    applyKnockback(source) {
+    applyKnockback(source, multiplier = 1) {
         const centerX = this.x + this.width / 2;
         const centerY = this.y + this.height / 2;
         const dx = source ? centerX - source.x : 0;
         const dy = source ? centerY - source.y : -1;
         const length = Math.hypot(dx, dy) || 1;
-        const strength = KNOCKBACK_SPEED * this.knockbackMultiplier;
+        const strength = KNOCKBACK_SPEED * this.knockbackMultiplier * multiplier;
         this.knockbackX = (dx / length) * strength;
         this.knockbackY = (dy / length) * strength;
         this.knockbackTimer = KNOCKBACK_DURATION;

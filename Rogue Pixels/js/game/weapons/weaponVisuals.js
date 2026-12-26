@@ -13,10 +13,25 @@ function renderSword(ctx, color, attack, playstyle) {
     const windup = attack?.delay > 0 ? clamp(elapsed(attack) / attack.delay, 0, 1) : 1;
     let swing = attack ? (progress - 0.5) * 1.7 : 0;
     let extend = 0;
-    if (attack?.behavior === 'guard') swing = 0;
+    if (attack?.behavior === 'counter') {
+        swing = -1.1 + progress * 2.2;
+    } else if (attack?.behavior === 'swordCombo') {
+        const comboStage = attack.comboStage ?? 0;
+        const strike = progress * Math.PI;
+        swing = comboStage === 0 ? -0.9 + strike * 0.58
+            : comboStage === 1 ? 0.9 - strike * 0.58
+                : -1.1 + strike * 0.82;
+    } else if (attack?.behavior === 'swordThrust' || attack?.behavior === 'arcaneThrust') {
+        extend = attack.delay > 0
+            ? -4 * (1 - windup) + Math.sin(Math.max(0, progress - 0.45) * Math.PI) * 8
+            : Math.sin(progress * Math.PI) * 8;
+        swing = -0.08;
+    } else if (attack?.behavior === 'parryCounter') swing = -0.75;
+    else if (attack?.behavior === 'guard') swing = 0;
     else if (attack?.slot === 'm2') swing = -0.85 * (1 - windup) + (progress - 0.5) * 1.2;
     if (attack?.slot === 'q') extend = Math.sin(progress * Math.PI) * 5;
-    if (attack?.slot === 'e') swing = progress * Math.PI * 2;
+    if (attack?.behavior === 'recklessCounter') swing = Math.sin(progress * Math.PI) * 1.5;
+    if (attack?.slot === 'e' && attack.behavior !== 'parryCounter') swing = progress * Math.PI * 2;
     if (attack?.slot === 'r') swing = -1.1 + progress * 1.6;
     if (attack?.slot === 'f') {
         swing = Math.sin(progress * Math.PI) * 1.2;
@@ -106,7 +121,9 @@ function renderBow(ctx, color, visualState) {
             ? 2 - draw
             : 2 - attack.charge * 6 + releaseProgress * (18 + attack.charge * 4);
         const arrowOpacity = visualState.isCharging ? 1 : 1 - releaseProgress * 0.45;
-        const volleys = attack?.slot === 'q' || attack?.behavior === 'volley' ? [-3, 0, 3] : [0];
+        const volleys = attack?.behavior === 'rapidArrowBurst'
+            ? [-3, 0, 3]
+            : attack?.slot === 'q' || attack?.behavior === 'volley' ? [-3, 0, 3] : [0];
         for (const spread of volleys) {
             ctx.globalAlpha = arrowOpacity;
             ctx.fillStyle = '#d7ccc8';
@@ -120,12 +137,24 @@ function renderBow(ctx, color, visualState) {
             ctx.fillRect(arrowX, spread - 2, 2, 1);
             ctx.fillRect(arrowX, spread + 1, 2, 1);
         }
-        if (attack?.slot === 'e' || attack?.behavior === 'explosiveArrow') {
+        if (attack?.behavior === 'trapArrow') {
+            ctx.fillStyle = color || '#ff8a65';
+            ctx.fillRect(arrowX + 6, -3, 4, 6);
+            ctx.fillRect(arrowX + 5, -2, 6, 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(arrowX + 7, -1, 2, 2);
+        } else if (attack?.behavior === 'explosiveArrow' || attack?.explosionRadius > 0) {
             ctx.fillStyle = color || '#ff8a65';
             ctx.fillRect(arrowX + 7, -3, 3, 6);
             ctx.fillRect(arrowX + 6, -2, 5, 4);
         }
-        if (attack?.slot === 'r' || attack?.behavior === 'piercingArrow') {
+        if (attack?.behavior === 'splittingArrow') {
+            ctx.fillStyle = color || '#b39ddb';
+            for (const branch of [-1, 1]) {
+                ctx.fillRect(arrowX + 8, branch * 3 - 1, 5, 2);
+                ctx.fillRect(arrowX + 12, branch * 4 - 1, 3, 2);
+            }
+        } else if (attack?.slot === 'r' || attack?.behavior === 'piercingArrow') {
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(arrowX + 12, -1, 3, 2);
         }
@@ -375,6 +404,7 @@ function daggerAttackProgress(attack) {
 
 function renderDualDaggers(ctx, direction, visualState, center) {
     const attack = visualState.attack;
+    if (attack?.behavior === 'returningBlades') return;
     const progress = attack ? daggerAttackProgress(attack) : 0;
     const angle = Math.atan2(direction.y, direction.x);
     const accent = attack?.color ?? visualState.color ?? '#eceff1';
@@ -509,16 +539,23 @@ function renderDaggerEffects(ctx, center, direction, visualState) {
 
 function renderSwordSweep(ctx, center, direction, visualState) {
     const attack = visualState.attack;
-    if (!attack || !['slash', 'dashSlash', 'shockwave'].includes(attack.behavior)) return;
+    if (!attack || !['slash', 'swordCombo', 'dashSlash', 'shockwave'].includes(attack.behavior)) return;
     const totalDuration = attack.totalDuration ?? attack.duration;
     const activeProgress = clamp(
         (attack.progress * totalDuration - (attack.delay ?? 0)) / Math.max(0.001, attack.duration),
         0,
         1,
     );
-    const sweepArc = (attack.arc ?? 90) * Math.PI / 180;
+    const comboStage = attack.comboStage ?? 0;
+    const sweepArc = (attack.arc ?? 90) * Math.PI / 180
+        * (attack.behavior === 'swordCombo' && comboStage === 2 ? 1.25 : 1);
     const angle = Math.atan2(direction.y, direction.x) - sweepArc / 2 + sweepArc * activeProgress;
-    const reach = Math.max(10, Math.min(attack.range ?? 24, 160));
+    const reach = Math.max(10, Math.min(
+        attack.behavior === 'swordCombo' && comboStage === 2
+            ? attack.finisherRange ?? attack.range ?? 24
+            : attack.range ?? 24,
+        160,
+    ));
     const power = 1 - activeProgress;
 
     ctx.save();

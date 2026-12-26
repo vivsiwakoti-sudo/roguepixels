@@ -1,7 +1,7 @@
 // Shared attack-scaling rules. Used by the loadout (playstyle stats) and by runtime upgrades,
 // so both apply the same math. Always returns a new object and never mutates its input.
 
-export const DAMAGE_KEYS = ['damage', 'minDamage', 'maxDamage', 'explosionDamage', 'burnDamage'];
+export const DAMAGE_KEYS = ['damage', 'minDamage', 'maxDamage', 'explosionDamage', 'burnDamage', 'trapDamage', 'finalDamage'];
 // Shorter timings mean faster attacks, so attack speed divides them.
 export const TIMING_KEYS = ['delay', 'duration', 'interval', 'maxCharge'];
 

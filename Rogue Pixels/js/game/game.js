@@ -2,6 +2,7 @@ import { Camera } from '../engine/camera.js';
 import { createStage } from './stage.js';
 import { Player } from './player.js';
 import { normalize } from './weapons/geometry.js';
+import { BEHAVIORS } from './weapons/behaviors.js';
 import { Weapon } from './weapons/weapon.js';
 import { computeModifiers, pickUpgradeChoices } from './upgrades/upgrades.js';
 
@@ -43,12 +44,16 @@ export class Game {
         this.transitionTimer = 0;
         this.pendingStage = null;
         this.visualTime = 0;
+        this.screenShakeTimer = 0;
+        this.screenShakeDuration = 0;
+        this.screenShakeIntensity = 0;
 
         this.loadStage(0);
         this.openUpgradeOffers(config.upgradeSchedule.startingUpgrades, () => this.beginStageTransition(1));
     }
 
     loadStage(stage) {
+        for (const trap of this.player.activeTraps ?? []) trap.expire();
         const { arena, enemies } = createStage(this.config, this.world, stage);
         this.stage = stage;
         this.arena = arena;
@@ -132,6 +137,7 @@ export class Game {
 
     update(dt) {
         if (this.isPaused) return;
+        this.screenShakeTimer = Math.max(0, this.screenShakeTimer - dt);
         if (!this.isGameOver) this.statistics?.advanceTime(dt);
         this.visualTime += dt;
         this.updateDyingEnemies(dt);
@@ -213,7 +219,48 @@ export class Game {
         }
         const toAim = aimPoint ? { x: aimPoint.x - center.x, y: aimPoint.y - center.y } : this.player.facing;
         const dir = normalize(toAim) ?? normalize(this.player.facing);
-        return { player: this.player, dir, aimPoint };
+        return {
+            player: this.player,
+            dir,
+            aimPoint,
+            onParry: (attack, source) => this.resolveParry(attack, source),
+            onShake: (intensity, duration) => this.triggerScreenShake(intensity, duration),
+        };
+    }
+
+    triggerScreenShake(intensity, duration) {
+        this.screenShakeIntensity = Math.max(this.screenShakeIntensity, intensity);
+        this.screenShakeDuration = Math.max(this.screenShakeDuration, duration);
+        this.screenShakeTimer = Math.max(this.screenShakeTimer, duration);
+    }
+
+    resolveParry(attack, source) {
+        if (attack.protectOnCounter) this.player.grantInvulnerability(attack.protectOnCounter);
+        const origin = this.player.center;
+        const sourceCenter = source?.center ?? source;
+        const dir = sourceCenter
+            ? normalize({ x: sourceCenter.x - origin.x, y: sourceCenter.y - origin.y })
+            : null;
+        const counterBehavior = attack.counterBehavior ?? 'slash';
+        const counterAttack = {
+            ...attack,
+            behavior: counterBehavior,
+            trigger: 'press',
+            damage: attack.counterDamage ?? attack.damage,
+            range: attack.counterRange ?? attack.range ?? 36,
+            radius: attack.counterRadius ?? attack.radius ?? 20,
+            arc: attack.counterArc ?? attack.arc ?? 110,
+            delay: 0,
+            duration: attack.counterDuration ?? 0.18,
+        };
+        this.effects.push(...BEHAVIORS[counterBehavior](counterAttack, {
+            player: this.player,
+            dir: dir ?? this.player.facing,
+            aimPoint: sourceCenter ?? null,
+            playstyle: this.weapon.playstyle,
+        }));
+        this.weapon.showCounter(dir ?? this.player.facing, counterBehavior);
+        this.audio?.playWeapon(this.weapon.name, 'e', 0, 'parryCounter');
     }
 
     // Effects are swapped into a fresh list so effects spawned during the update run next frame.
@@ -239,7 +286,12 @@ export class Game {
         ctx.fillRect(0, 0, width, height);
 
         ctx.save();
-        ctx.translate(-this.camera.x, -this.camera.y);
+        const shake = this.screenShakeDuration > 0
+            ? this.screenShakeIntensity * this.screenShakeTimer / this.screenShakeDuration
+            : 0;
+        const shakeX = shake > 0 ? (Math.random() * 2 - 1) * shake : 0;
+        const shakeY = shake > 0 ? (Math.random() * 2 - 1) * shake : 0;
+        ctx.translate(-this.camera.x + shakeX, -this.camera.y + shakeY);
         this.arena.render(ctx);
         for (const effect of this.effects) effect.render(ctx);
         for (const enemy of this.enemies) enemy.render(ctx);

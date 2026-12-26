@@ -28,6 +28,17 @@ export function circleHitsRect(center, radius, rect) {
     return Math.hypot(nearest.x - center.x, nearest.y - center.y) <= radius;
 }
 
+export function lineHitsRect(origin, dir, length, width, rect) {
+    const dx = rect.x + rect.width / 2 - origin.x;
+    const dy = rect.y + rect.height / 2 - origin.y;
+    const along = dx * dir.x + dy * dir.y;
+    const across = -dx * dir.y + dy * dir.x;
+    const halfAlong = Math.abs(dir.x) * rect.width / 2 + Math.abs(dir.y) * rect.height / 2;
+    const halfAcross = Math.abs(dir.y) * rect.width / 2 + Math.abs(dir.x) * rect.height / 2;
+    return along + halfAlong >= 0 && along - halfAlong <= length
+        && across + halfAcross >= -width / 2 && across - halfAcross <= width / 2;
+}
+
 // Pie-slice test. `arc` is the full opening angle in degrees, centered on `dir` (a unit vector).
 // The rect counts as hit if its nearest point is inside the range and the angle.
 export function sectorHitsRect(origin, dir, range, arc, rect) {
@@ -43,17 +54,17 @@ export function sectorHitsRect(origin, dir, range, arc, rect) {
 }
 
 // onHit(enemy, damageDealt) applies an attack's extra effects, such as burn or lifesteal.
-export function hitEnemy(enemy, damage, onHit, source) {
+export function hitEnemy(enemy, damage, onHit, source, knockbackMultiplier = 1) {
     const before = enemy.health;
-    enemy.takeDamage(damage, 'normal', source);
+    enemy.takeDamage(damage, 'normal', source, knockbackMultiplier);
     onHit?.(enemy, before - enemy.health);
 }
 
 // Damages each living enemy that passes `test` at most once per attack, tracked in `alreadyHit`.
-export function damageEnemies(enemies, alreadyHit, damage, test, onHit, source) {
+export function damageEnemies(enemies, alreadyHit, damage, test, onHit, source, knockbackMultiplier = 1) {
     for (const enemy of enemies) {
         if (!enemy.isAlive || alreadyHit.has(enemy) || !test(enemy)) continue;
-        hitEnemy(enemy, damage, onHit, source);
+        hitEnemy(enemy, damage, onHit, source, knockbackMultiplier);
         alreadyHit.add(enemy);
     }
 }

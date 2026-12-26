@@ -1,8 +1,9 @@
 import {
-    Aegis, ArcSlash, Burst, DaggerCrosscut, DaggerFlurry, DaggerOrbit, DaggerStep, DashSlash, HammerBurst,
-    MagicBurst, MagicStorm, MagicZone, RainOfArrows, Shockwave, Spin,
+    Aegis, ArcSlash, Burst, DaggerCrosscut, DaggerFlurry, DaggerOrbit, DaggerStep, DaggerTempest,
+    DashSlash, GroundTrap, HammerBurst, MagicBurst, MagicStorm, MagicZone, RainOfArrows,
+    ReturningBlades, Shockwave, Spin, SwordThrust,
 } from './effects.js';
-import { Projectile } from './projectile.js';
+import { ArrowBurst, Projectile } from './projectile.js';
 import { MagicProjectile } from './magicProjectile.js';
 import { degToRad, rotate } from './geometry.js';
 
@@ -14,7 +15,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 function hitEffect(attack, player) {
     return (enemy, damageDealt) => {
-        enemy.applyStatus(attack);
+        if (damageDealt > 0) enemy.applyStatus(attack);
+        if (damageDealt > 0 && attack.protectOnHit) player.grantInvulnerability(attack.protectOnHit);
         if (attack.lifesteal) player.heal(damageDealt * attack.lifesteal);
     };
 }
@@ -83,6 +85,147 @@ export const BEHAVIORS = {
         }),
     ],
 
+    swordCombo: (attack, { player, dir }) => {
+        const comboStage = attack.comboStage ?? 0;
+        const finisher = comboStage === 2;
+        const hit = hitEffect(attack, player);
+        const onHit = (enemy, damageDealt) => {
+            hit(enemy, damageDealt);
+            if (damageDealt > 0 && finisher && attack.finisherGuardDuration) {
+                player.grantInvulnerability(attack.finisherGuardDuration);
+            }
+        };
+        const comboAttack = {
+            ...attack,
+            damage: finisher ? attack.damage * (attack.finisherDamageMultiplier ?? 1) : attack.damage,
+            range: finisher ? attack.finisherRange ?? attack.range : attack.range,
+            arc: finisher ? attack.finisherArc ?? attack.arc : attack.arc,
+            stunDuration: finisher ? attack.finisherStunDuration ?? attack.stunDuration : attack.stunDuration,
+            knockbackMultiplier: finisher ? attack.finisherKnockbackMultiplier ?? 1 : 1,
+        };
+        return [
+            new ArcSlash({
+                onHit,
+                origin: player.center,
+                dir,
+                range: comboAttack.range,
+                arc: comboAttack.arc,
+                damage: comboAttack.damage,
+                delay: comboAttack.delay,
+                duration: comboAttack.duration,
+                color: comboAttack.color,
+                knockbackMultiplier: comboAttack.knockbackMultiplier,
+            }),
+        ];
+    },
+
+    swordThrust: (attack, { player, dir }) => [
+        new SwordThrust({
+            onHit: hitEffect(attack, player),
+            origin: player.center,
+            dir,
+            range: attack.range,
+            width: attack.width,
+            damage: attack.damage,
+            delay: attack.delay,
+            duration: attack.duration,
+            color: attack.color,
+        }),
+    ],
+
+    arcaneThrust: (attack, { player, dir, playstyle }) => {
+        const origin = player.center;
+        const endpoint = { x: origin.x + dir.x * attack.range * 0.72, y: origin.y + dir.y * attack.range * 0.72 };
+        return [
+            new SwordThrust({
+                onHit: hitEffect(attack, player),
+                origin,
+                dir,
+                range: attack.range,
+                width: attack.width,
+                damage: attack.damage,
+                delay: attack.delay,
+                duration: attack.duration,
+                color: attack.color,
+            }),
+            new MagicZone({
+                center: endpoint,
+                radius: attack.zoneRadius,
+                duration: attack.zoneDuration,
+                interval: attack.zoneInterval,
+                damage: attack.zoneDamage,
+                color: attack.color,
+                playstyle,
+                onHit: hitEffect(attack, player),
+            }),
+        ];
+    },
+
+    swordCleave: (attack, { player }) => [
+        new ArcSlash({
+            onHit: hitEffect(attack, player),
+            origin: player.center,
+            dir: { x: 0, y: -1 },
+            range: attack.radius,
+            arc: 360,
+            damage: attack.damage,
+            delay: attack.delay,
+            duration: attack.duration,
+            color: attack.color,
+        }),
+    ],
+
+    arcaneCleave: (attack, { player, playstyle }) => {
+        const center = player.center;
+        return [
+            new ArcSlash({
+                onHit: hitEffect(attack, player),
+                origin: center,
+                dir: { x: 0, y: -1 },
+                range: attack.radius,
+                arc: 360,
+                damage: attack.damage,
+                delay: attack.delay,
+                duration: attack.duration,
+                color: attack.color,
+            }),
+            new MagicZone({
+                center,
+                radius: attack.zoneRadius,
+                duration: attack.zoneDuration,
+                interval: attack.zoneInterval,
+                damage: attack.zoneDamage,
+                color: attack.color,
+                playstyle,
+                onHit: hitEffect(attack, player),
+            }),
+        ];
+    },
+
+    parryCounter: (attack, { player, onParry }) => {
+        player.startParry(attack.duration, (source) => onParry?.(attack, source));
+        return [new Aegis({ player, duration: attack.duration, color: attack.color })];
+    },
+
+    arcaneParry: (attack, { player, onParry }) => {
+        player.startParry(attack.duration, (source) => onParry?.({ ...attack, counterBehavior: 'magicBurst' }, source));
+        return [new Aegis({ player, duration: attack.duration, color: attack.color })];
+    },
+
+    recklessCounter: (attack, { player, dir }) => [
+        new ArcSlash({
+            onHit: hitEffect(attack, player),
+            origin: player.center,
+            dir,
+            range: attack.range,
+            arc: attack.arc,
+            damage: attack.damage,
+            delay: attack.delay,
+            duration: attack.duration,
+            color: attack.color,
+        }),
+    ],
+
     daggerCrosscut: (attack, { player, dir }) => [
         new DaggerCrosscut({
             onHit: hitEffect(attack, player),
@@ -97,8 +240,47 @@ export const BEHAVIORS = {
         }),
     ],
 
+    arcaneCrosscut: (attack, { player, dir }) => [
+        new Shockwave({
+            onHit: hitEffect(attack, player),
+            origin: player.center,
+            dir: rotate(dir, -degToRad(attack.spreadAngle ?? 18)),
+            range: attack.range,
+            arc: attack.arc,
+            damage: attack.damage,
+            duration: attack.duration,
+            color: attack.color,
+        }),
+        new Shockwave({
+            onHit: hitEffect(attack, player),
+            origin: player.center,
+            dir: rotate(dir, degToRad(attack.spreadAngle ?? 18)),
+            range: attack.range,
+            arc: attack.arc,
+            damage: attack.damage,
+            duration: attack.duration,
+            color: attack.color,
+        }),
+    ],
+
+    returningBlades: (attack, { player, dir, playstyle }) => [
+        new ReturningBlades({
+            onHit: hitEffect(attack, player),
+            player,
+            dir,
+            range: attack.range,
+            speed: attack.speed,
+            damage: attack.damage,
+            spread: attack.spread,
+            returnCurve: attack.returnCurve,
+            color: attack.color,
+            playstyle,
+        }),
+    ],
+
     dashSlash: (attack, { player, dir }) => {
         player.lockMovement(attack.duration);
+        player.grantInvulnerability(attack.duration);
         return [
             new DashSlash({
                 onHit: hitEffect(attack, player),
@@ -116,6 +298,7 @@ export const BEHAVIORS = {
 
     daggerStep: (attack, { player, dir }) => {
         player.lockMovement(attack.duration);
+        player.grantInvulnerability(attack.dashDuration);
         return [
             new DaggerStep({
                 onHit: hitEffect(attack, player),
@@ -156,15 +339,36 @@ export const BEHAVIORS = {
         }),
     ],
 
-    flurry: (attack, { player }) => [
+    flurry: (attack, { player, dir }) => [
         new DaggerFlurry({
             onHit: hitEffect(attack, player),
             player,
+            dir,
             damage: attack.damage,
             radius: attack.radius,
             hits: attack.hits,
             interval: attack.interval,
             color: attack.color,
+            repositionDistance: attack.repositionDistance,
+            protectOnFinish: attack.protectOnFinish,
+        }),
+    ],
+
+    daggerTempest: (attack, { player, dir, onShake }) => [
+        new DaggerTempest({
+            onHit: hitEffect(attack, player),
+            player,
+            dir,
+            damage: attack.damage,
+            radius: attack.radius,
+            hits: attack.hits,
+            interval: attack.interval,
+            range: attack.range,
+            arc: attack.arc,
+            finalDamage: attack.finalDamage,
+            color: attack.color,
+            protectOnFinish: attack.protectOnFinish,
+            onShake: (intensity, duration) => onShake?.(intensity, duration),
         }),
     ],
 
@@ -305,7 +509,7 @@ export const BEHAVIORS = {
         }),
     ],
 
-    shockwave: (attack, { player, dir }) => [
+    shockwave: (attack, { player, dir, onShake }) => [
         new Shockwave({
             onHit: hitEffect(attack, player),
             origin: player.center,
@@ -314,14 +518,58 @@ export const BEHAVIORS = {
             arc: attack.arc,
             damage: attack.damage,
             duration: attack.duration,
+            delay: attack.delay,
+            onStart: attack.screenShake
+                ? () => onShake?.(attack.screenShake, 0.18)
+                : null,
             color: attack.color,
         }),
     ],
 
-    // Plain arrow, explosive arrow and piercing arrow all differ only in their config numbers.
+    // Standard arrows share the same projectile implementation and specialize through config.
     arrow: (attack, { player, dir }) => [shootArrow(attack, player, dir)],
     explosiveArrow: (attack, { player, dir }) => [shootArrow(attack, player, dir)],
     piercingArrow: (attack, { player, dir }) => [shootArrow(attack, player, dir)],
+    splittingArrow: (attack, { player, dir }) => [
+        shootArrow(attack, player, dir, {
+            splitDistance: attack.splitDistance,
+            splitCount: attack.splitCount,
+            splitSpread: attack.splitSpread,
+            splitDamageMultiplier: attack.splitDamageMultiplier,
+            pierce: attack.pierce,
+        }),
+    ],
+    rapidArrowBurst: (attack, { player, dir }) => [
+        new ArrowBurst({
+            ...player.center,
+            dir,
+            count: attack.count,
+            interval: attack.burstInterval,
+            speed: attack.speed,
+            maxDistance: attack.maxDistance,
+            damage: attack.damage,
+            color: attack.color,
+            onHit: hitEffect(attack, player),
+        }),
+    ],
+    trapArrow: (attack, { player, dir, playstyle }) => [
+        shootArrow(attack, player, dir, {
+            onEnd: (world, center) => world.spawn(new GroundTrap({
+                player,
+                center,
+                radius: attack.trapRadius,
+                duration: attack.trapDuration,
+                damage: attack.trapDamage,
+                color: attack.color,
+                onHit: hitEffect(attack, player),
+                charges: attack.trapCharges,
+                pulseInterval: attack.trapInterval,
+                maxActive: attack.maxActiveTraps,
+                protectOnTrigger: attack.protectOnTrigger,
+                playstyle,
+            })),
+        }),
+    ],
 
     chargedArrow: (attack, { player, dir, charge }) => {
         const ratio = Math.min(1, Math.max(0, charge));
@@ -349,6 +597,8 @@ export const BEHAVIORS = {
             interval: attack.interval,
             damage: attack.damage,
             strikeRadius: attack.strikeRadius,
+            delay: attack.delay,
+            maxStrikes: attack.maxStrikes,
             color: attack.color,
         }),
     ],

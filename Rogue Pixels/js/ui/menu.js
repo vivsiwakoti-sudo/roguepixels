@@ -1,3 +1,5 @@
+import { resolveLoadout } from '../game/loadout.js';
+
 // Options are built with createElement and textContent, like the HUD, so config strings are never parsed as HTML.
 export class Menu {
     constructor(root, config, onStart, onShowStatistics) {
@@ -91,10 +93,12 @@ export class Menu {
     updatePreview() {
         const playstyle = this.config.playstyles[this.selection.playstyle];
         const weapon = this.config.weapons[this.selection.weapon];
+        const loadout = resolveLoadout(this.config, this.selection.weapon, this.selection.playstyle);
         const portrait = this.root.querySelector('.preview-sprite');
         portrait.style.setProperty('--character-color', playstyle.appearance?.body ?? '#a5eaff');
         this.root.querySelector('#selected-character-name').textContent = playstyle.name;
         this.root.querySelector('#selected-weapon-name').textContent = weapon.name;
+        this.updateMoveset(loadout.weapon);
 
         const stats = this.root.querySelector('#character-stats');
         stats.replaceChildren();
@@ -105,6 +109,60 @@ export class Menu {
             stat.textContent = `${label} ${value}%`;
             stats.append(stat);
         }
+    }
+
+    updateMoveset(weapon) {
+        const preview = this.root.querySelector('#moveset-preview');
+        preview.replaceChildren();
+        const moveset = weapon.moveset ?? Object.values(weapon.elements)[0].moveset;
+        for (const [slot, attack] of Object.entries(moveset)) {
+            const row = document.createElement('div');
+            row.className = 'moveset-entry';
+            const key = document.createElement('span');
+            key.className = 'moveset-key';
+            key.textContent = this.config.controls.weaponSlots[slot].label;
+            const name = document.createElement('strong');
+            name.className = 'moveset-name';
+            name.textContent = attack.name;
+            const cooldown = document.createElement('span');
+            cooldown.className = 'moveset-cooldown';
+            cooldown.textContent = `CD ${attack.cooldown.toFixed(1)}s`;
+            const description = document.createElement('span');
+            description.className = 'moveset-description';
+            description.textContent = attack.description ?? this.describeAttack(attack);
+            row.append(key, name, cooldown, description);
+            preview.append(row);
+        }
+    }
+
+    describeAttack(attack) {
+        const descriptions = {
+            slash: 'Strike enemies in an aimed arc.',
+            daggerCrosscut: 'Slash through nearby enemies with crossing cuts.',
+            dashSlash: 'Lunge through the aimed path and strike enemies.',
+            daggerStep: 'Dash through enemies and cut along the path.',
+            returningBlades: 'Throw both blades outward and catch them on their return.',
+            flurry: 'Repeatedly strike enemies in close range.',
+            daggerTempest: 'Spin through enemies, then finish with a crossing strike.',
+            arrow: 'Fire a straight arrow toward your aim.',
+            volley: 'Fire several independent arrows in a spread.',
+            chargedArrow: 'Charge and release a powerful piercing arrow.',
+            splittingArrow: 'Split an arrow in flight into multiple shots.',
+            rapidArrowBurst: 'Fire a rapid series of arrows.',
+            trapArrow: 'Plant a trap that triggers when an enemy enters.',
+            rain: 'Mark an area and rain arrows into it.',
+            swordThrust: 'Thrust through enemies in a narrow line.',
+            arcaneThrust: 'Pierce a line of enemies and leave an arcane zone.',
+            swordCleave: 'Sweep around yourself to strike nearby enemies.',
+            arcaneCleave: 'Cleave nearby enemies and leave a lingering damage zone.',
+            parryCounter: 'Parry an incoming hit and answer with a counter-slash.',
+            arcaneParry: 'Parry an incoming hit and answer with an arcane burst.',
+            recklessCounter: 'Swing a powerful counter without a defensive window.',
+            shockwave: 'Send an expanding wave through the aimed area.',
+            magicBurst: 'Detonate a magical burst at the aimed location.',
+            guard: 'Block incoming damage during a defensive stance.',
+        };
+        return descriptions[attack.behavior] ?? 'Attack enemies using this weapon move.';
     }
 
     showScreen(name) {
