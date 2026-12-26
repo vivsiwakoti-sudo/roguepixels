@@ -143,7 +143,10 @@ function renderWarhammer(ctx, visualState) {
         Mage: { iron: '#544a88', edge: '#d8c3ff', trim: '#b388ff' },
     }[style] ?? { iron: '#8798a6', edge: '#e6edf0', trim: '#69cce0' };
     const age = visualState.animationTime ?? 0;
-    const bob = Math.sin(age * (visualState.isMoving ? 14 : 3)) * (visualState.isMoving ? 1.1 : 0.45);
+    const movementBlend = visualState.movementBlend ?? (visualState.isMoving ? 1 : 0);
+    const gaitBob = Math.sin((visualState.gaitPhase ?? 0) * 2) * movementBlend * 0.9;
+    const idleBob = Math.sin(age * 3) * (1 - movementBlend) * 0.45;
+    const bob = gaitBob + idleBob;
     const progress = attack
         ? clamp((elapsed(attack) - (attack.delay ?? 0)) / Math.max(0.001, attack.duration), 0, 1)
         : 0;
@@ -376,6 +379,7 @@ function renderDualDaggers(ctx, direction, visualState, center) {
     const angle = Math.atan2(direction.y, direction.x);
     const accent = attack?.color ?? visualState.color ?? '#eceff1';
     const power = visualState.playstyle === 'Berserker' ? 1.25 : 1;
+    const hands = visualState.handAnchors?.daggers;
 
     for (const side of [-1, 1]) {
         let swing = side * 0.2;
@@ -412,8 +416,9 @@ function renderDualDaggers(ctx, direction, visualState, center) {
             swing = side * (0.35 - progress * 0.7);
         }
 
-        const handX = center.x + direction.x * 4 + direction.y * side * 4;
-        const handY = center.y + direction.y * 4 - direction.x * side * 4;
+        const hand = hands?.[side === 1 ? 0 : 1];
+        const handX = hand?.x ?? center.x + direction.x * 4 + direction.y * side * 4;
+        const handY = hand?.y ?? center.y + direction.y * 4 - direction.x * side * 4;
         ctx.save();
         ctx.translate(handX + direction.x * reach, handY + direction.y * reach);
         ctx.rotate(angle + swing * power);
@@ -591,29 +596,22 @@ function renderAbilityMotif(ctx, center, color, visualState) {
 export function renderWeapon(ctx, player, visualState) {
     if (!visualState) return;
 
-    const direction = visualState.attack?.direction ?? (
-        visualState.name === 'Dual Daggers' ? visualState.direction ?? player.facing : player.facing
-    );
+    const direction = visualState.attack?.direction ?? visualState.direction ?? player.facing;
     const directionLength = Math.hypot(direction.x, direction.y) || 1;
     const aimX = direction.x / directionLength;
     const aimY = direction.y / directionLength;
     const attack = visualState.attack;
     const angle = Math.atan2(aimY, aimX);
-    const handOffset = attack ? Math.sin(attack.progress * Math.PI) * 2 : 0;
     const center = player.center;
     const playerOffset = visualState.playerOffset ?? { x: 0, y: 0 };
     const renderCenter = { x: center.x + playerOffset.x, y: center.y + playerOffset.y };
-    const facingLength = Math.hypot(player.facing.x, player.facing.y) || 1;
-    const facingX = player.facing.x / facingLength;
-    const facingY = player.facing.y / facingLength;
-    const handX = renderCenter.x + facingX * 2 + facingY * 5;
-    const handY = renderCenter.y + facingY * 2 - facingX * 5;
-    const weaponX = visualState.name === 'Dual Daggers'
-        ? renderCenter.x + aimX * (4 + handOffset)
-        : handX + aimX * handOffset;
-    const weaponY = visualState.name === 'Dual Daggers'
-        ? renderCenter.y + aimY * (4 + handOffset)
-        : handY + aimY * handOffset;
+    const mainHand = visualState.handAnchors?.main ?? {
+        x: renderCenter.x + aimX * 5,
+        y: renderCenter.y + aimY * 5,
+    };
+    const gripOffset = visualState.name === 'Sword' ? 3 : visualState.name === 'Warhammer' ? -2 : 0;
+    const weaponX = mainHand.x + aimX * gripOffset;
+    const weaponY = mainHand.y + aimY * gripOffset;
 
     ctx.save();
     ctx.translate(weaponX, weaponY);
